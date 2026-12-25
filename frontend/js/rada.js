@@ -30,8 +30,23 @@
       field('bulkServer').innerHTML = options;
       serverLoaded = true;
     }
-    const rows = (data.rows || []).filter(r => r.account?.role === 'sender');
-    field('accountCount').textContent = rows.length + ' tài khoản';
+    const allRows = (data.rows || []).filter(r => r.account?.role === 'sender');
+    const search = field('accountSearch').value.trim().toLocaleLowerCase('vi-VN');
+    const filter = field('accountFilter').value;
+    const rows = allRows.filter(r => {
+      const running = !!r.runtime?.running;
+      return (!search || String(r.account.username || '').toLocaleLowerCase('vi-VN').includes(search))
+        && (filter === 'all' || (filter === 'running' ? running : !running));
+    });
+    field('totalAccounts').textContent = allRows.length;
+    field('runningAccounts').textContent = allRows.filter(r => r.runtime?.running).length;
+    field('syncedRada').textContent = allRows.reduce((total, r) => {
+      const syncedAt = Number(r.account.last_inventory_sync) || 0;
+      const live = r.runtime?.running && r.runtime?.connected && (data.settings?.target_item_ids || []).includes(281);
+      const known = live || (syncedAt > 0 && (r.account.last_inventory_target_ids || []).includes(281));
+      return total + (known ? Number(radaCount(live ? r.runtime.matched_items : r.account.matched_items)) || 0 : 0);
+    }, 0).toLocaleString('vi-VN');
+    field('accountCount').textContent = rows.length === allRows.length ? `${allRows.length} tài khoản` : `${rows.length} / ${allRows.length} tài khoản`;
     const scan = data.scan || {};
     field('scanAccounts').disabled = !!scan.running;
     field('scanAccounts').textContent = scan.running ? `Đang quét ${scan.done || 0}/${scan.total || 0}` : 'Quét rada tất cả acc';
@@ -44,17 +59,31 @@
       const stamp = syncedAt ? new Date(syncedAt).toLocaleString('vi-VN') : '';
       return `<div class="account-row">
         <div><span class="account-name">${escapeHtml(a.username)}</span><span class="account-meta">${escapeHtml(a.server)} · CharID ${rt.char_id || '—'}</span></div>
-        <div><span class="pill${running ? ' running' : ''}">${running ? 'Đang chạy' : 'Đã dừng'}</span><span class="account-status">Rada ID 281: <strong>${known ? escapeHtml(count) : 'Chưa đồng bộ'}</strong>${known ? ` · ${live ? 'trực tiếp' : `lần cuối ${escapeHtml(stamp)}`}` : ''}</span><span class="account-status">${escapeHtml(rt.status_text || 'Chưa có trạng thái')}</span></div>
+        <div class="account-inventory">Rada ID 281<strong>${known ? escapeHtml(count) : '—'}</strong><small>${known ? (live ? 'Trực tiếp' : `Cập nhật ${escapeHtml(stamp)}`) : 'Chưa đồng bộ'}</small></div>
+        <div class="account-state"><span class="pill${running ? ' running' : ''}">${running ? 'Đang chạy' : 'Đã dừng'}</span><span class="account-status">${escapeHtml(rt.status_text || 'Chưa có trạng thái')}</span></div>
         <div class="account-actions"><button type="button" class="button button-small button-secondary" data-start="${escapeHtml(a.id)}" ${running ? 'disabled' : ''}>Chạy</button><button type="button" class="button button-small button-secondary" data-stop="${escapeHtml(a.id)}" ${running ? '' : 'disabled'}>Dừng</button><button type="button" class="button button-small button-danger" data-delete="${escapeHtml(a.id)}">Xóa</button></div>
       </div>`;
-    }).join('') : '<div class="empty">Chưa có tài khoản gửi. Thêm tài khoản ở form phía trên.</div>';
+    }).join('') : `<div class="empty">${allRows.length ? 'Không có tài khoản khớp bộ lọc.' : 'Chưa có tài khoản gửi. Thêm tài khoản ở form phía trên.'}</div>`;
     const history = (data.history || []).filter(h => h.status === 'success');
+    field('historyCount').textContent = history.length;
     field('historyRows').innerHTML = history.length ? history.map(h => {
       const when = new Date(h.timestamp).toLocaleString('vi-VN');
       const items = (h.items || []).map(item => `ID ${escapeHtml(item.item_id)} × ${escapeHtml(item.qty)}`).join(', ') || '—';
       return `<tr><td>${escapeHtml(when)}</td><td>${escapeHtml(h.giver_name || '—')}<span class="account-meta">${escapeHtml(h.server || '')}</span></td><td>${escapeHtml(h.receiver_name || '—')}<span class="account-meta">CharID ${escapeHtml(h.receiver_char_id || '—')}</span></td><td>${items}</td><td class="number">${escapeHtml(h.total_qty)}</td><td class="history-actions"><button type="button" class="button button-small button-danger" data-history-delete="${escapeHtml(h.id)}">Xóa</button></td></tr>`;
     }).join('') : '<tr><td colspan="6" class="history-empty">Chưa có giao dịch hoàn tất.</td></tr>';
   }
+  field('accountSearch').addEventListener('input', () => { if (state) draw(state); });
+  field('accountFilter').addEventListener('change', () => { if (state) draw(state); });
+  document.querySelectorAll('[data-account-mode]').forEach(button => button.addEventListener('click', () => {
+    const bulk = button.dataset.accountMode === 'bulk';
+    field('accountForm').hidden = bulk;
+    field('bulkAccountForm').hidden = !bulk;
+    document.querySelectorAll('[data-account-mode]').forEach(tab => {
+      const active = tab === button;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
+  }));
   function intValue(id, min, max) {
     const raw = field(id).value.trim();
     const n = Number(raw);

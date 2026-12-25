@@ -7,33 +7,40 @@
   <link rel="stylesheet" href="/css/rada.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner"><div class="brand-mark">M</div><div><strong>Giao dịch vật phẩm</strong><span>Quản lý tài khoản gửi</span></div></div>
-  </header>
+  <header class="topbar"><div class="topbar-inner"><div class="brand-mark">M</div><div><strong>Giao dịch vật phẩm</strong><span>Quản lý tài khoản gửi</span></div><span class="version">MOD X</span></div></header>
   <main class="page">
-    <div class="page-heading"><div><h1>Thiết lập giao dịch</h1><p>Điền thông tin một lần, sau đó chạy tài khoản cần gửi.</p></div><span class="version">MOD X</span></div>
+    <div class="page-heading"><h1>Giao dịch vật phẩm</h1><p>Cấu hình điểm giao dịch, quản lý tài khoản và theo dõi từng lượt gửi.</p></div>
     <p id="sheetStatus" class="sheet-status"></p>
+    <div id="message" class="message" role="status" aria-live="polite"></div>
+    <div class="overview" aria-label="Tổng quan">
+      <div class="overview-item"><span>Tài khoản gửi</span><strong id="totalAccounts">0</strong></div>
+      <div class="overview-item"><span>Đang chạy</span><strong id="runningAccounts">0</strong></div>
+      <div class="overview-item"><span>Rada đã đồng bộ</span><strong id="syncedRada">0</strong></div>
+    </div>
     <form id="settingsForm" class="panel">
-      <div class="panel-head"><div><h2>Cấu hình</h2><p>Người nhận cần online và ở cùng map, cùng khu.</p></div><span class="step">01</span></div>
+      <div class="panel-head"><div><h2>Cấu hình giao dịch</h2><p>Người nhận cần online, cùng máy chủ, map và khu.</p></div><span class="step">01</span></div>
       <div class="form-grid">
         <div class="field"><label for="itemId">ID vật phẩm</label><input id="itemId" type="number" min="0" max="32767" placeholder="Ví dụ: 281" required><small>Rada 12: 281</small></div>
-        <div class="field"><label for="qty">Số lượng muốn giao mỗi lượt</label><input id="qty" type="number" min="1" max="2147483647" placeholder="Ví dụ: 16" required><small>Nhập 16 để đưa tối đa 16 rada vào cùng một lượt giao dịch, nếu túi có đủ.</small></div>
-        <div class="field"><label for="mapId">Map giao dịch</label><input id="mapId" type="number" min="0" max="255" placeholder="Ví dụ: 0" required><small>Map mặc định bạn muốn dùng: 0</small></div>
-        <div class="field"><label for="zoneId">Khu giao dịch</label><input id="zoneId" type="number" min="0" max="99" placeholder="Ví dụ: 9" required><small>Khu mặc định bạn muốn dùng: 9</small></div>
+        <div class="field"><label for="qty">Số lượng mỗi lượt</label><input id="qty" type="number" min="1" max="2147483647" placeholder="Ví dụ: 16" required><small>Tối đa theo số đã nhập.</small></div>
+        <div class="field"><label for="mapId">Map giao dịch</label><input id="mapId" type="number" min="0" max="255" placeholder="Ví dụ: 0" required><small>Gợi ý: 0</small></div>
+        <div class="field"><label for="zoneId">Khu giao dịch</label><input id="zoneId" type="number" min="0" max="99" placeholder="Ví dụ: 9" required><small>Gợi ý: 9</small></div>
         <div class="field field-wide"><label for="partner">Tên nhân vật người nhận</label><input id="partner" type="text" maxlength="80" placeholder="Ví dụ: 36yendinh" required><small>Tool tìm đúng tên trong khu, rồi xác minh CharID trước khi mời.</small></div>
       </div>
       <div class="panel-actions"><button id="save" type="submit" class="button button-primary">Lưu cấu hình</button><span id="savedHint" class="save-hint"></span></div>
     </form>
     <section class="panel">
-      <div class="panel-head"><div><h2>Tài khoản gửi</h2><p>Vật phẩm trong rương sẽ được rút khi túi hết.</p></div><span class="step">02</span></div>
+      <div class="panel-head"><div><h2>Tài khoản gửi</h2><p>Thêm tài khoản, chạy giao dịch hoặc quét số rada.</p></div><span class="step">02</span></div>
+      <div class="mode-switch" role="tablist" aria-label="Cách thêm tài khoản">
+        <button type="button" class="mode-button active" data-account-mode="single" role="tab" aria-selected="true" aria-controls="accountForm">Một tài khoản</button>
+        <button type="button" class="mode-button" data-account-mode="bulk" role="tab" aria-selected="false" aria-controls="bulkAccountForm">Thêm danh sách</button>
+      </div>
       <form id="accountForm" class="account-form">
         <div class="field"><label for="username">Tài khoản</label><input id="username" autocomplete="username" required placeholder="Tên đăng nhập"></div>
         <div class="field"><label for="password">Mật khẩu</label><input id="password" type="password" autocomplete="new-password" required placeholder="Mật khẩu"></div>
         <div class="field"><label for="server">Máy chủ</label><select id="server" required></select></div>
         <button id="add" type="submit" class="button button-secondary">Thêm tài khoản</button>
       </form>
-      <form id="bulkAccountForm" class="bulk-form">
-        <h3>Thêm nhiều tài khoản</h3>
+      <form id="bulkAccountForm" class="bulk-form" hidden>
         <div class="field"><label for="bulkUsers">Danh sách tài khoản</label><textarea id="bulkUsers" rows="6" placeholder="Mỗi dòng một tài khoản, có thể dán từ cột trong Sheet" required></textarea></div>
         <div class="bulk-bottom">
           <div class="field"><label for="bulkPassword">Mật khẩu dùng chung</label><input id="bulkPassword" type="password" autocomplete="new-password" required placeholder="Nhập mật khẩu chung"></div>
@@ -41,14 +48,14 @@
           <button type="submit" class="button button-secondary">Thêm danh sách</button>
         </div>
       </form>
-      <div class="list-head"><h3>Danh sách tài khoản</h3><div class="list-tools"><span id="accountCount">0 tài khoản</span><button id="scanAccounts" type="button" class="button button-small button-secondary">Quét rada tất cả acc</button></div></div>
+      <div class="list-head"><div><h3>Danh sách tài khoản</h3><span id="accountCount">0 tài khoản</span></div><button id="scanAccounts" type="button" class="button button-small button-secondary">Quét rada tất cả acc</button></div>
+      <div class="account-filters"><input id="accountSearch" type="search" placeholder="Tìm tài khoản" aria-label="Tìm tài khoản"><select id="accountFilter" aria-label="Lọc tài khoản"><option value="all">Tất cả</option><option value="running">Đang chạy</option><option value="stopped">Đã dừng</option></select></div>
       <div id="accounts" class="account-list"></div>
     </section>
     <section class="panel">
-      <div class="panel-head"><div><h2>Lịch sử giao dịch</h2><p>Chỉ ghi lượt đã hoàn tất và xác nhận giảm vật phẩm trong túi.</p></div><button id="clearHistory" type="button" class="button button-small button-danger">Xóa tất cả</button></div>
+      <div class="panel-head"><div><h2>Lịch sử giao dịch <span id="historyCount" class="count-badge">0</span></h2><p>Chỉ ghi lượt đã hoàn tất và xác nhận giảm vật phẩm trong túi.</p></div><button id="clearHistory" type="button" class="button button-small button-danger">Xóa tất cả</button></div>
       <div class="history-wrap"><table class="history-table"><thead><tr><th>Thời gian</th><th>Tài khoản gửi</th><th>Người nhận</th><th>Vật phẩm</th><th class="number">Số lượng</th><th class="history-actions">Thao tác</th></tr></thead><tbody id="historyRows"></tbody></table></div>
     </section>
-    <div id="message" class="message" role="status" aria-live="polite"></div>
   </main>
   <script src="/js/api.js"></script><script src="/js/rada.js"></script>
 </body>
