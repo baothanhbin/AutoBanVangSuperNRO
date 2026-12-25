@@ -1,0 +1,18 @@
+[package]
+name = "nro-swarm"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Pinned to MSRV <= 1.77 so nro-swarm.exe builds on rustc 1.77.2 (Win 7 / Win Server 2012 R2+ compatible, zero ProcessPrng)
+tokio = { version = "=1.38.1", features = ["rt-multi-thread", "net", "io-util", "io-std", "time", "sync", "macros", "signal"] }
+serde = { version = "=1.0.204", features = ["derive"] }
+serde_json = "=1.0.120"
+rand = "=0.8.5"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "unwind"

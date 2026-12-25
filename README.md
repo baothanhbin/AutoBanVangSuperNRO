@@ -1,0 +1,28 @@
+# Giao dịch vật phẩm tự động
+
+Tool chạy một tài khoản gửi trong client hiện tab. Toàn bộ thông số giao dịch được nhập trên form: ID vật phẩm, số lượng mỗi lượt, map, khu và tên nhân vật người nhận. Gợi ý cho rada 12 là **ID 281, map 0, khu 9**. Người nhận cần ở cùng map và khu để chấp nhận lời mời giao dịch.
+
+Khi số vật phẩm trong túi thấp hơn số lượng mỗi lượt, tool về nhà rút từ rương đến khi túi đầy hoặc rương hết, rồi quay lại điểm giao dịch. Khi cả túi và rương hết vật phẩm có thể giao dịch, tool dừng mời và giữ client mở. Nếu túi đầy vật phẩm khác, tool báo trạng thái để người dùng dọn ô túi.
+
+Danh sách tài khoản hiển thị số rada ID 281 theo lần đồng bộ gần nhất, kể cả khi tài khoản đã offline. Số này không phản ánh thay đổi trên server game sau lần đồng bộ. Lịch sử giao dịch có thể xóa từng dòng hoặc xóa hết.
+
+Nút **Quét rada tất cả acc** lần lượt đăng nhập các tài khoản gửi đang dừng, đồng bộ rada ID 281 trong túi và rương rồi tự đóng client. Tài khoản đang chạy giao dịch không bị dừng bởi nút quét.
+
+## Đồng bộ Google Sheet
+
+Tool dùng Sheet bạn cấu hình trên máy: tìm tài khoản ở cột B tab `Acc` và ghi tổng rada ID 281 vào cột D; lịch sử giao dịch ghi vào tab `Lịch sử giao dịch`. Khi khởi động, tool tải lịch sử từ Sheet trước khi mở giao diện và bổ sung các giao dịch chỉ có ở máy này.
+
+1. Trong Google Cloud, bật Google Sheets API và tạo service account với khóa JSON.
+2. Chia sẻ Sheet cho `client_email` trong JSON với quyền Editor.
+3. Chép khóa thành `data/google-service-account.json` trên **mỗi máy** chạy tool.
+4. Tạo `data/sheet-config.json` với nội dung `{"spreadsheet_id":"ID_SHEET_CUA_BAN"}`. ID là đoạn nằm giữa `/d/` và `/edit` trong link Sheet. Sao chép file này sang máy khác cùng với khóa JSON rồi mở lại EXE. Thư mục `data` không được đưa lên Git.
+
+Giao diện sẽ báo trạng thái kết nối Sheet. Nếu thiếu khóa, thiếu cấu hình hoặc Google không truy cập được, tool vẫn chạy với lịch sử cục bộ; sau khi cấp quyền và mở lại, tool đồng bộ lại.
+
+## Build và chạy
+
+Trên Windows x64, clone toàn bộ repo rồi chạy `AutoBanVangRada12.exe`. Mở giao diện tại `http://127.0.0.1:20329`, nhập cấu hình, thêm tài khoản gửi rồi bấm **Chạy**. Tool tự tạo thư mục `data` khi chạy lần đầu; tài khoản và lịch sử trên máy cũ không nằm trong repo.
+
+Chỉ khi sửa source và muốn build lại mới cần cài .NET 10 SDK cùng Go, rồi chạy `build.bat`. Giữ nguyên thư mục `game` cạnh file EXE.
+
+Chế độ giao dịch này dùng client .NET hiện tab. Bản `ModX_HTeam_AutoGomVP_v103_Public` cũ không tự nhận các thay đổi mã nguồn.

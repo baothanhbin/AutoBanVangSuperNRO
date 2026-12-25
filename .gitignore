@@ -1,0 +1,36 @@
+# Sensitive local data - NEVER commit
+/data/
+.env
+.env.*
+.vault.key
+*.vault.key
+*.vault
+*.enc
+*.key
+*.log
+*.tmp
+accounts.json
+proxies.json
+settings.json
+rms/
+
+# Client and game assets needed to run the tool are included in Git
+/client/assets/
+/release/
+/.agents/
+
+# Build outputs (.NET 10 / Rust / Go)
+/client/dist/
+/client/src/bin/
+/client/src/obj/
+/swarm-rs/target/
+*.exe
+*.exe~
+!/AutoBanVangRada12.exe
+!/game/NroClient250.exe
+*.zip
+*.syso
+*.pdb
+.vs/
+*.user
+*.suo
