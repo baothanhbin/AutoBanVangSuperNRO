@@ -23,6 +23,12 @@ namespace Mod.Gom
                 named.Assign(new GomTradeAssignment { SessionId = "named", Role = "giver", PartnerCharName = "NguoiNhan", FixedZone = true, ResolvePartnerByName = true, TargetItemIds = new List<int> { 281 } });
                 check("Gom.Name target waits for a live CharID before accepting trade", named.IsActive && !named.ShouldAcceptIncomingTrade(999));
                 check("Gom.Name target ignores clan prefix only", GomTradeEngine.MatchesPartnerName("[36b] NguoiNhan", "NguoiNhan") && !GomTradeEngine.MatchesPartnerName("OtherNguoiNhan", "NguoiNhan"));
+                check("Gom.Invite refreshes route only after unanswered invites or missing partner",
+                    !GomTradeEngine.ShouldRefreshMeetRoute(17000, 1000, 2000, 4) &&
+                    !GomTradeEngine.ShouldRefreshMeetRoute(21000, 1000, 2000, 2) &&
+                    GomTradeEngine.ShouldRefreshMeetRoute(21000, 1000, 2000, 4) &&
+                    !GomTradeEngine.ShouldRefreshMeetRoute(30000, 1000, 0, 0) &&
+                    GomTradeEngine.ShouldRefreshMeetRoute(31000, 1000, 0, 0));
 
 				var paused = new GomEngine(new GomBridge());
 				paused.Trade.Assign(new GomTradeAssignment { SessionId = "pause", Role = "giver", PartnerCharName = "NguoiNhan", FixedZone = true, ResolvePartnerByName = true });

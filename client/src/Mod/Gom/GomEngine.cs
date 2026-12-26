@@ -190,7 +190,7 @@ namespace Mod.Gom
             Trade.Tick(now, Config);
             if (Trade.IsActive)
             {
-                string tag = Trade.SubState == GomTradeSubState.PrepHome ? "PREP_HOME"
+                string tag = Trade.SubState == GomTradeSubState.PrepHome || Trade.SubState == GomTradeSubState.RefreshHome ? "PREP_HOME"
                     : (Trade.SubState == GomTradeSubState.NavMeetMap || Trade.SubState == GomTradeSubState.FindOrJoinZone ? "MEET_NAV" : "TRADE_EXEC");
                 SetState(tag, Trade.StatusText);
                 return;

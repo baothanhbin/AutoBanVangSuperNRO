@@ -11,6 +11,7 @@ namespace Mod.Gom
         PrepHome,
         NavMeetMap,
         FindOrJoinZone,
+        RefreshHome,
         ApproachPartner,
         PutItems,
         WaitLockAndVerify,
@@ -32,15 +33,17 @@ namespace Mod.Gom
         private const long ZoneSwitchRetryMs = 4500L;
         private const long ZoneListAskMs = 4500L;
         private const long GhostZoneTimeoutMs = 20000L;
+        private const long InviteRefreshMs = 18000L;
+        private const long PartnerMissingRefreshMs = 30000L;
 
         private readonly GomBridge _bridge;
         private GomTradeAssignment _active;
         private GomTradeSubState _sub = GomTradeSubState.Idle;
         private string _status = "";
-        private long _subEnteredAt, _panelOpenedAt, _tradeClosedAt, _lastInviteAt, _lastTeleAt, _lastPutAt, _lockSentAt, _arrivedMeetAt, _arrivedHomeAt, _lastChestProgressAt, _chestAt, _zoneAskAt, _zoneSwAt, _partnerSeenAt, _teleportStuckSinceAt, _mapEnteredAt, _groundedAt;
+        private long _subEnteredAt, _panelOpenedAt, _tradeClosedAt, _lastInviteAt, _firstInviteAt, _lastTeleAt, _lastPutAt, _lockSentAt, _arrivedMeetAt, _arrivedHomeAt, _lastChestProgressAt, _chestAt, _zoneAskAt, _zoneSwAt, _partnerSeenAt, _teleportStuckSinceAt, _mapEnteredAt, _groundedAt;
         private (int bagQ, int boxQ, int bagF, int boxF) _lastChestSig;
         private bool _sentArrived, _sentInvited, _sentLock, _sentConfirm, _friendLocked, _zoneLockedSent, _waitingZoneList, _chestMenuSent, _groundMoveFlushed;
-        private int _putCursor, _putQtyTotal, _zoneTries, _chestLastSlot = -1, _chestSlotTries, _pendingPickZone = -1, _queuedPickZone = -1, _lastSeenMapId = -1, _lastSeenZoneId = -1;
+        private int _putCursor, _putQtyTotal, _zoneTries, _inviteAttempts, _chestLastSlot = -1, _chestSlotTries, _pendingPickZone = -1, _queuedPickZone = -1, _lastSeenMapId = -1, _lastSeenZoneId = -1;
         private int _plannedQtyLeft;
         private SortedDictionary<int, int> _bagBeforeMap = new SortedDictionary<int, int>();
         private readonly List<(int arrIdx, sbyte uiIdx)> _putSlots = new List<(int, sbyte)>(GomRuntimeConfig.MaxTradeSlots);
@@ -59,6 +62,8 @@ namespace Mod.Gom
 			{
 				_active.AssignedAtMs = Environment.TickCount64;
 				_subEnteredAt = _active.AssignedAtMs;
+				_firstInviteAt = 0;
+				_inviteAttempts = 0;
 			}
 		}
 
@@ -240,6 +245,7 @@ namespace Mod.Gom
                 case GomTradeSubState.PrepHome: TickPrepHome(now, cfg); break;
                 case GomTradeSubState.NavMeetMap: TickNavMeetMap(now); break;
                 case GomTradeSubState.FindOrJoinZone: TickFindOrJoinZone(now); break;
+                case GomTradeSubState.RefreshHome: TickRefreshHome(now); break;
                 case GomTradeSubState.ApproachPartner: TickApproachPartner(now); break;
                 case GomTradeSubState.PutItems: TickPutItems(now); break;
                 case GomTradeSubState.WaitLockAndVerify: TickWaitLockAndVerify(now); break;
@@ -383,7 +389,8 @@ namespace Mod.Gom
         {
             _active = null;
             _sub = GomTradeSubState.Idle;
-            _panelOpenedAt = _tradeClosedAt = _arrivedHomeAt = _lastChestProgressAt = _zoneSwAt = _partnerSeenAt = _teleportStuckSinceAt = _groundedAt = 0;
+            _panelOpenedAt = _tradeClosedAt = _arrivedHomeAt = _lastChestProgressAt = _zoneSwAt = _partnerSeenAt = _teleportStuckSinceAt = _groundedAt = _firstInviteAt = _lastInviteAt = 0;
+            _inviteAttempts = 0;
             _lastChestSig = default;
             _sentArrived = _sentInvited = _sentLock = _sentConfirm = _friendLocked = _zoneLockedSent = _waitingZoneList = _chestMenuSent = _groundMoveFlushed = false;
             _chestLastSlot = -1;

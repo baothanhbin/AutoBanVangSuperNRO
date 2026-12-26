@@ -35,6 +35,13 @@ namespace Mod.Gom
             return true;
         }
 
+        public static bool ShouldRefreshMeetRoute(long nowMs, long approachEnteredAtMs, long firstInviteAtMs, int inviteAttempts)
+        {
+            if (firstInviteAtMs > 0)
+                return inviteAttempts >= 3 && nowMs - firstInviteAtMs >= InviteRefreshMs;
+            return approachEnteredAtMs > 0 && nowMs - approachEnteredAtMs >= PartnerMissingRefreshMs;
+        }
+
         public void OnZoneListReceived()
         {
             if (!_waitingZoneList || _active == null) return;
@@ -295,6 +302,35 @@ namespace Mod.Gom
             _status = "Bay tới điểm hẹn M" + _active.MeetMapId;
         }
 
+        private void TickRefreshHome(long now)
+        {
+            int home = 21 + (GameOps.Me != null ? System.Math.Clamp(GameOps.Me.cgender, 0, 2) : 0);
+            if (TileMap.mapID != home)
+            {
+                _arrivedHomeAt = 0;
+                if (MapRouter.Instance.IsBusy && MapRouter.Instance.TargetMapId != home) MapRouter.Instance.Cancel();
+                if (!MapRouter.Instance.IsBusy) MapRouter.Instance.GoTo(home);
+                _status = "Lời mời chưa mở GD — về nhà làm mới đường đi";
+                return;
+            }
+            if (MapRouter.Instance.IsBusy) MapRouter.Instance.Cancel();
+            if (!EnsureGrounded(now)) { _status = "Chờ ổn định tại nhà..."; return; }
+            if (_arrivedHomeAt == 0) _arrivedHomeAt = now;
+            if (now - _arrivedHomeAt < 1200L) { _status = "Đã về nhà — chuẩn bị quay lại điểm hẹn"; return; }
+            SetSub(GomTradeSubState.NavMeetMap, "Quay lại điểm hẹn M" + _active.MeetMapId);
+        }
+
+        private void BeginRefreshHome()
+        {
+            _arrivedHomeAt = 0;
+            _firstInviteAt = _lastInviteAt = 0;
+            _inviteAttempts = 0;
+            _partnerSeenAt = 0;
+            _sentInvited = false;
+            _active.PartnerCharId = 0;
+            SetSub(GomTradeSubState.RefreshHome, "Lời mời chưa mở GD — về nhà rồi quay lại điểm hẹn");
+        }
+
         private void TickFindOrJoinZone(long now)
         {
             if (TileMap.mapID != _active.MeetMapId) { _groundedAt = 0; SetSub(GomTradeSubState.NavMeetMap, "Quay lại điểm hẹn"); return; }
@@ -390,6 +426,13 @@ namespace Mod.Gom
         {
             if (TileMap.mapID != _active.MeetMapId) { SetSub(GomTradeSubState.NavMeetMap, "Quay lại điểm hẹn"); return; }
             if (_active.MeetZoneId >= 0 && TileMap.zoneID != _active.MeetZoneId) { SetSub(GomTradeSubState.FindOrJoinZone, "Vào K" + _active.MeetZoneId); return; }
+            if (_active.ResolvePartnerByName && _active.FixedZone && _active.IsGiver &&
+                !Char.isLoadingMap && !Char.ischangingMap &&
+                !IsTradePanelOpen() && ShouldRefreshMeetRoute(now, _subEnteredAt, _firstInviteAt, _inviteAttempts))
+            {
+                BeginRefreshHome();
+                return;
+            }
             if (!EnsureGrounded(now)) { _status = "Hạ cánh K" + TileMap.zoneID + "..."; return; }
 
             Char me = GameOps.Me;
@@ -470,6 +513,8 @@ namespace Mod.Gom
             if (now - _lastInviteAt >= 2500L)
             {
                 _lastInviteAt = now;
+                if (_firstInviteAt == 0) _firstInviteAt = now;
+                _inviteAttempts++;
                 Service.gI().giaodich(0, _active.PartnerCharId, -1, -1);
                 if (!_sentInvited) { _sentInvited = true; _bridge.SendTradeProgress(_active.SessionId, "invited", 0, null, 0, 0, 0, 0, 0, 0, 0, ""); }
             }
