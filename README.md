@@ -2,7 +2,7 @@
 
 Tool chạy một tài khoản gửi trong client hiện tab. Toàn bộ thông số giao dịch được nhập trên form: ID vật phẩm, số lượng mỗi lượt, map, khu và tên nhân vật người nhận. Gợi ý cho rada 12 là **ID 281, map 0, khu 9**. Người nhận cần ở cùng map và khu để chấp nhận lời mời giao dịch.
 
-Giao diện mở trong một cửa sổ riêng. Đóng cửa sổ này sẽ thoát tool và đóng các tab game do tool quản lý; ứng dụng không còn icon ở khay hệ thống. Mở EXE lần nữa khi tool đang chạy sẽ đưa cửa sổ hiện có lên trước.
+Giao diện desktop được viết bằng Rust, không mở trình duyệt. Go chạy nền để quản lý tài khoản, lịch sử và đồng bộ Sheet; client game vẫn là .NET. Đóng cửa sổ Rust sẽ thoát tool và đóng các tab game do tool quản lý. Ứng dụng không có icon ở khay hệ thống.
 
 Khi số vật phẩm trong túi thấp hơn số lượng mỗi lượt, tool về nhà rút từ rương đến khi túi đầy hoặc rương hết, rồi quay lại điểm giao dịch. Khi cả túi và rương hết vật phẩm có thể giao dịch, tool dừng mời và giữ client mở. Nếu túi đầy vật phẩm khác, tool báo trạng thái để người dùng dọn ô túi.
 
@@ -29,8 +29,8 @@ Giao diện sẽ báo trạng thái kết nối Sheet. Nếu thiếu khóa, thi�
 
 ## Build và chạy
 
-Trên Windows x64, clone toàn bộ repo rồi chạy `AutoBanVangRada12.exe`. Mở giao diện tại `http://127.0.0.1:20329`, nhập cấu hình, thêm tài khoản gửi rồi bấm **Chạy**. Tool tự tạo thư mục `data` khi chạy lần đầu; tài khoản và lịch sử trên máy cũ không nằm trong repo.
+Trên Windows x64, clone toàn bộ repo rồi chạy `AutoBanVangRada12.exe` (giao diện Rust). Giữ `AutoBanVangRada12Core.exe` (Go) và thư mục `game` cạnh file này. Nhập cấu hình, thêm tài khoản gửi rồi bấm **Chạy**. Tool tự tạo thư mục `data` khi chạy lần đầu; tài khoản và lịch sử trên máy cũ không nằm trong repo.
 
-Chỉ khi sửa source và muốn build lại mới cần cài .NET 10 SDK cùng Go, rồi chạy `build.bat`. Giữ nguyên thư mục `game` cạnh file EXE.
+Chỉ khi sửa source và muốn build lại mới cần cài .NET 10 SDK, Go, Rust toolchain `stable-x86_64-pc-windows-gnu` và MSYS2 MinGW64 GCC. Đóng tool trước khi chạy `build.bat`; script tạo lại cả client game, Go backend và Rust UI.
 
 Chế độ giao dịch này dùng client .NET hiện tab. Bản `ModX_HTeam_AutoGomVP_v103_Public` cũ không tự nhận các thay đổi mã nguồn.

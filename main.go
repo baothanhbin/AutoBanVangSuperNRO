@@ -19,6 +19,7 @@ import (
 const singleInstanceMutex = `Local\ModX_HTeam_AutoGomVP_SingleInstance`
 
 func main() {
+	backendMode := len(os.Args) > 1 && os.Args[1] == "--backend"
 	exePath, _ := os.Executable()
 	baseDir := filepath.Dir(exePath)
 	if wd, err := os.Getwd(); err == nil {
@@ -38,7 +39,9 @@ func main() {
 
 	mutexHandle, acquired := desktop.AcquireSingleInstance(singleInstanceMutex)
 	if !acquired {
-		desktop.FocusAppWindow()
+		if !backendMode {
+			desktop.FocusAppWindow()
+		}
 		return
 	}
 	defer desktop.ReleaseSingleInstance(mutexHandle)
@@ -85,6 +88,10 @@ func main() {
 		<-sigCh
 		quitFn()
 	}()
+	if backendMode {
+		<-quitDone
+		return
+	}
 
 	uiDone := make(chan error, 1)
 	go func() {

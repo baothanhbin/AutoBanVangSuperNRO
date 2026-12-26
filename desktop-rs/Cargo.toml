@@ -1,0 +1,16 @@
+[package]
+name = "auto-ban-vang-rada12-ui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+eframe = { version = "=0.38.1", default-features = false, features = ["default_fonts", "glow"] }
+serde_json = "1"
+ureq = { version = "2.12", default-features = false }
+
+[profile.release]
+opt-level = "s"
+strip = true
+lto = "thin"
+codegen-units = 1
