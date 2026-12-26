@@ -8,7 +8,7 @@ Khi số vật phẩm trong túi thấp hơn số lượng mỗi lượt, tool v
 
 Nếu đã mời nhiều lần mà khung giao dịch không mở trong 18 giây, hoặc không thấy người nhận ở khu hẹn trong 30 giây, client về nhà rồi quay lại map/khu đã cấu hình để tìm và mời lại. Bước này không mở rương và không can thiệp vào khung giao dịch đã mở.
 
-Danh sách tài khoản hiển thị số rada ID 281 theo lần đồng bộ gần nhất, kể cả khi tài khoản đã offline. Số này không phản ánh thay đổi trên server game sau lần đồng bộ. Lịch sử giao dịch có thể xóa từng dòng hoặc xóa hết.
+Danh sách tài khoản hiển thị riêng số rada ID 281 trong túi, trong rương và tổng số theo lần đồng bộ gần nhất, kể cả khi tài khoản đã offline. Dấu `—` nghĩa là chưa có số liệu quét đúng ID 281. Số này không phản ánh thay đổi trên server game sau lần đồng bộ. Lịch sử giao dịch có thể xóa từng dòng hoặc xóa hết.
 
 Ô **Mục tiêu tổng rada ID 281** giới hạn số rada đã giao dịch thành công trên tất cả tài khoản gửi, tính từ lịch sử sau mốc reset. Nhập `0` để không giới hạn. Khi đạt hoặc vượt mục tiêu, các tab ngừng tạo lời mời mới nhưng vẫn mở game; lượt giao dịch đã mở có thể hoàn tất và làm tổng vượt mục tiêu. **Reset bộ đếm** đặt lại mốc tính về 0 mà không xóa lịch sử.
 

@@ -133,6 +133,11 @@ fn has_id_281(ids: &Value) -> bool {
         .is_some_and(|ids| ids.iter().any(|id| id.as_i64() == Some(281)))
 }
 
+fn only_id_281(ids: &Value) -> bool {
+    ids.as_array()
+        .is_some_and(|ids| ids.len() == 1 && ids[0].as_i64() == Some(281))
+}
+
 fn timestamp(ms: i64) -> String {
     DateTime::<Utc>::from_timestamp_millis(ms)
         .map(|value| {
@@ -817,9 +822,11 @@ impl UiApp {
             return;
         }
 
-        let target_281 = has_id_281(&self.state["settings"]["target_item_ids"]);
-        let row_width = ui.available_width().max(950.0);
-        let status_width = (row_width - 24.0 - 250.0 - 100.0 - 320.0 - 27.0).max(200.0);
+        let target_ids = &self.state["settings"]["target_item_ids"];
+        let target_281 = has_id_281(target_ids);
+        let target_only_281 = only_id_281(target_ids);
+        let row_width = ui.available_width().max(1060.0);
+        let status_width = (row_width - 24.0 - 220.0 - 260.0 - 320.0 - 27.0).max(200.0);
         egui::ScrollArea::horizontal()
             .id_salt("account_rows")
             .show(ui, |ui| {
@@ -830,14 +837,19 @@ impl UiApp {
                     let running = flag(runtime, "running");
                     let paused = flag(runtime, "auto_paused");
                     let live = running && flag(runtime, "connected") && target_281;
-                    let known = live
-                        || (number(account, "last_inventory_sync") > 0
-                            && has_id_281(&account["last_inventory_target_ids"]));
+                    let saved = number(account, "last_inventory_sync") > 0
+                        && has_id_281(&account["last_inventory_target_ids"]);
+                    let total_known = live || saved;
+                    let split_known = (live && target_only_281)
+                        || (!live && saved && only_id_281(&account["last_inventory_target_ids"]));
+                    let source = if live { runtime } else { account };
                     let qty = if live {
                         rada_qty(&runtime["matched_items"])
                     } else {
                         rada_qty(&account["matched_items"])
                     };
+                    let bag_qty = number(source, "bag_matched_qty");
+                    let box_qty = number(source, "box_matched_qty");
                     let status = if flag(runtime, "goal_auto_paused") {
                         "Đạt mục tiêu"
                     } else if paused {
@@ -868,7 +880,7 @@ impl UiApp {
                             ui.set_width(row_width - 24.0);
                             ui.horizontal(|ui| {
                                 ui.vertical(|ui| {
-                                    ui.set_width(250.0);
+                                    ui.set_width(220.0);
                                     ui.label(
                                         RichText::new(text(account, "username"))
                                             .strong()
@@ -884,17 +896,45 @@ impl UiApp {
                                     );
                                 });
                                 ui.vertical(|ui| {
-                                    ui.set_width(100.0);
-                                    small_label(ui, "Rada ID 281");
-                                    ui.label(
-                                        RichText::new(if known {
-                                            qty.to_string()
-                                        } else {
-                                            "—".into()
-                                        })
-                                        .strong()
-                                        .color(INK),
+                                    ui.set_width(260.0);
+                                    small_label(
+                                        ui,
+                                        format!(
+                                            "Rada ID 281 · Tổng {}",
+                                            if total_known {
+                                                qty.to_string()
+                                            } else {
+                                                "—".into()
+                                            }
+                                        ),
                                     );
+                                    ui.horizontal(|ui| {
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "Túi {}",
+                                                if split_known {
+                                                    bag_qty.to_string()
+                                                } else {
+                                                    "—".into()
+                                                }
+                                            ))
+                                            .strong()
+                                            .color(INK),
+                                        );
+                                        ui.separator();
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "Rương {}",
+                                                if split_known {
+                                                    box_qty.to_string()
+                                                } else {
+                                                    "—".into()
+                                                }
+                                            ))
+                                            .strong()
+                                            .color(INK),
+                                        );
+                                    });
                                 });
                                 ui.vertical(|ui| {
                                     ui.set_width(status_width);
