@@ -1,9 +1,7 @@
 package main
 
 import (
-	"embed"
 	"encoding/json"
-	"io/fs"
 	"net/http"
 	"strings"
 	"time"
@@ -11,9 +9,6 @@ import (
 	"auto-gom-vp/internal/model"
 	"auto-gom-vp/internal/store"
 )
-
-//go:embed all:frontend
-var frontendFS embed.FS
 
 func writeJSON(w http.ResponseWriter, status int, v interface{}) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -440,19 +435,6 @@ func (a *App) BuildHandler() http.Handler {
 			}()
 		}
 	})
-
-	sub, err := fs.Sub(frontendFS, "frontend")
-	if err == nil {
-		fileSrv := http.FileServer(http.FS(sub))
-		mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.HasPrefix(r.URL.Path, "/api/") {
-				http.NotFound(w, r)
-				return
-			}
-			w.Header().Set("Cache-Control", "no-cache")
-			fileSrv.ServeHTTP(w, r)
-		}))
-	}
 
 	return mux
 }

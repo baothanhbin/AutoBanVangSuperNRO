@@ -19,7 +19,9 @@ import (
 const singleInstanceMutex = `Local\ModX_HTeam_AutoGomVP_SingleInstance`
 
 func main() {
-	backendMode := len(os.Args) > 1 && os.Args[1] == "--backend"
+	if len(os.Args) <= 1 || os.Args[1] != "--backend" {
+		return
+	}
 	exePath, _ := os.Executable()
 	baseDir := filepath.Dir(exePath)
 	if wd, err := os.Getwd(); err == nil {
@@ -35,13 +37,8 @@ func main() {
 		os.Exit(1)
 	}
 	cfg := st.GetSettings()
-	webURL := fmt.Sprintf("http://127.0.0.1:%d", cfg.WebPort)
-
 	mutexHandle, acquired := desktop.AcquireSingleInstance(singleInstanceMutex)
 	if !acquired {
-		if !backendMode {
-			desktop.FocusAppWindow()
-		}
 		return
 	}
 	defer desktop.ReleaseSingleInstance(mutexHandle)
@@ -88,23 +85,5 @@ func main() {
 		<-sigCh
 		quitFn()
 	}()
-	if backendMode {
-		<-quitDone
-		return
-	}
-
-	uiDone := make(chan error, 1)
-	go func() {
-		time.Sleep(250 * time.Millisecond)
-		uiDone <- desktop.RunAppWindow(webURL, filepath.Join(dataDir, "runtime"))
-	}()
-
-	select {
-	case err := <-uiDone:
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "lỗi cửa sổ QLTK: %v\n", err)
-		}
-		quitFn()
-	case <-quitDone:
-	}
+	<-quitDone
 }
