@@ -28,7 +28,6 @@ rms/
 *.exe
 *.exe~
 !/AutoBanVangRada12.exe
-!/AutoBanVangRada12Core.exe
 !/game/NroClient250.exe
 *.zip
 *.syso

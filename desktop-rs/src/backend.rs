@@ -8,15 +8,34 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+const BACKEND_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/AutoBanVangRada12Core.exe"));
 
 pub fn project_dir() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     for dir in exe.ancestors().skip(1) {
-        if dir.join("AutoBanVangRada12Core.exe").is_file() && dir.join("game").is_dir() {
+        if dir.join("game").is_dir() {
             return Ok(dir.to_path_buf());
         }
     }
-    Err("Không tìm thấy AutoBanVangRada12Core.exe và thư mục game cạnh ứng dụng".into())
+    Err("Không tìm thấy thư mục game cạnh ứng dụng".into())
+}
+
+fn bundled_backend(root: &Path) -> Result<PathBuf, String> {
+    let runtime = root.join("data").join("runtime");
+    fs::create_dir_all(&runtime)
+        .map_err(|error| format!("Không tạo được thư mục runtime: {error}"))?;
+    let hash = BACKEND_BYTES
+        .iter()
+        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x1000_0000_01b3)
+        });
+    let path = runtime.join(format!("AutoBanVangRada12Core-{hash:016x}.exe"));
+    if fs::read(&path).is_ok_and(|bytes| bytes == BACKEND_BYTES) {
+        return Ok(path);
+    }
+    fs::write(&path, BACKEND_BYTES)
+        .map_err(|error| format!("Không giải nén được Go backend: {error}"))?;
+    Ok(path)
 }
 
 fn web_port(root: &Path) -> u16 {
@@ -80,6 +99,7 @@ fn request_with_timeout(
 pub struct Backend {
     pub base: String,
     child: Child,
+    exe_path: PathBuf,
 }
 
 impl Backend {
@@ -91,7 +111,7 @@ impl Backend {
                     .into(),
             );
         }
-        let exe = root.join("AutoBanVangRada12Core.exe");
+        let exe = bundled_backend(root)?;
         let child = Command::new(&exe)
             .arg("--backend")
             .current_dir(root)
@@ -104,6 +124,7 @@ impl Backend {
         let mut backend = Self {
             base: format!("http://127.0.0.1:{port}"),
             child,
+            exe_path: exe,
         };
         let deadline = Instant::now() + Duration::from_secs(45);
         loop {
@@ -136,11 +157,55 @@ impl Drop for Backend {
         );
         for _ in 0..20 {
             if self.child.try_wait().ok().flatten().is_some() {
+                let _ = fs::remove_file(&self.exe_path);
                 return;
             }
             thread::sleep(Duration::from_millis(150));
         }
         let _ = self.child.kill();
         let _ = self.child.wait();
+        let _ = fs::remove_file(&self.exe_path);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn free_port() -> u16 {
+        TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port()
+    }
+
+    #[test]
+    fn bundled_backend_starts_without_a_separate_core_exe() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("rada-one-exe-{}-{stamp}", std::process::id()));
+        fs::create_dir_all(root.join("game")).unwrap();
+        fs::create_dir_all(root.join("data")).unwrap();
+        let settings = serde_json::json!({
+            "web_port": free_port(),
+            "socket_port": free_port(),
+            "target_item_ids": [281]
+        });
+        fs::write(root.join("data/settings.json"), settings.to_string()).unwrap();
+
+        assert!(!root.join("AutoBanVangRada12Core.exe").exists());
+        let (backend, snapshot) = Backend::start(&root).unwrap();
+        assert!(snapshot["ok"] != false);
+        let extracted = backend.exe_path.clone();
+        assert!(extracted.is_file());
+        drop(backend);
+        assert!(!extracted.exists());
+        fs::remove_dir_all(root).unwrap();
     }
 }
