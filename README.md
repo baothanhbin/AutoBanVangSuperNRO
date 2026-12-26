@@ -6,6 +6,10 @@ Khi số vật phẩm trong túi thấp hơn số lượng mỗi lượt, tool v
 
 Danh sách tài khoản hiển thị số rada ID 281 theo lần đồng bộ gần nhất, kể cả khi tài khoản đã offline. Số này không phản ánh thay đổi trên server game sau lần đồng bộ. Lịch sử giao dịch có thể xóa từng dòng hoặc xóa hết.
 
+Ô **Mục tiêu tổng rada ID 281** giới hạn số rada đã giao dịch thành công trên tất cả tài khoản gửi, tính từ lịch sử sau mốc reset. Nhập `0` để không giới hạn. Khi đạt hoặc vượt mục tiêu, các tab ngừng tạo lời mời mới nhưng vẫn mở game; lượt giao dịch đã mở có thể hoàn tất và làm tổng vượt mục tiêu. **Reset bộ đếm** đặt lại mốc tính về 0 mà không xóa lịch sử.
+
+Nút **Dừng auto** trên từng tài khoản giữ tab game mở và ngừng tự mời giao dịch; **Tiếp tục auto** bật lại khi chưa đạt mục tiêu. Nút **Đóng tab** tắt client game của tài khoản đó.
+
 Nút **Quét rada tất cả acc** lần lượt đăng nhập các tài khoản gửi đang dừng, đồng bộ rada ID 281 trong túi và rương rồi tự đóng client. Tài khoản đang chạy giao dịch không bị dừng bởi nút quét.
 
 ## Đồng bộ Google Sheet

@@ -245,6 +245,32 @@ func (s *Store) GetHistory(limit int) []model.TradeHistoryRecord {
 	return out
 }
 
+// CountTradedRada đếm rada ID 281 đã giao dịch thành công từ mốc reset, trên mọi tài khoản.
+func (s *Store) CountTradedRada() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	total := 0
+	for _, rec := range s.History {
+		if rec.Status != "success" || rec.Timestamp <= s.Settings.RadaCountResetAt {
+			continue
+		}
+		for _, item := range rec.Items {
+			if item.ItemID == model.RadaItemID && item.Qty > 0 {
+				total += item.Qty
+			}
+		}
+	}
+	return total
+}
+
+// ResetRadaCounter giữ nguyên lịch sử và chỉ đặt mốc tính mới.
+func (s *Store) ResetRadaCounter() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Settings.RadaCountResetAt = model.NowMillis()
+	return s.saveJSONLocked("settings.json", s.Settings)
+}
+
 // AppendHistory thêm 1 bản ghi giao dịch vào đầu danh sách lịch sử (ring buffer 2000 bản ghi).
 func (s *Store) AppendHistory(rec model.TradeHistoryRecord) error {
 	s.mu.Lock()

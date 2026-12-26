@@ -1,7 +1,7 @@
 (() => {
   const api = window.GomApi;
   const field = id => document.getElementById(id);
-  const fields = ['itemId', 'qty', 'mapId', 'zoneId', 'partner'];
+  const fields = ['itemId', 'qty', 'mapId', 'zoneId', 'partner', 'radaGoal'];
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const radaCount = items => (items || []).find(item => Number(item.item_id) === 281)?.qty ?? 0;
   let state = null, settingsDirty = false, serverLoaded = false;
@@ -17,11 +17,16 @@
     field('mapId').value = settings.meet_map_id ?? 0;
     field('zoneId').value = settings.meet_zone_id ?? 9;
     field('partner').value = settings.partner_name || '';
+    field('radaGoal').value = settings.rada_trade_goal ?? 0;
     field('savedHint').textContent = '';
   }
   function draw(data) {
     state = data;
     field('sheetStatus').textContent = data.sheet_status || '';
+    const traded = Number(data.rada_traded) || 0;
+    const goal = Number(data.settings?.rada_trade_goal) || 0;
+    field('tradedRada').textContent = traded.toLocaleString('vi-VN');
+    field('tradeGoalStatus').textContent = goal > 0 ? `${traded.toLocaleString('vi-VN')} / ${goal.toLocaleString('vi-VN')}${traded >= goal ? ' · Đã đạt mục tiêu' : ''}` : 'Chưa đặt mục tiêu';
     if (!settingsDirty) fillSettings(data.settings || {});
     if (!serverLoaded) {
       const servers = data.servers || [];
@@ -57,11 +62,16 @@
       const known = live || (syncedAt > 0 && (a.last_inventory_target_ids || []).includes(281));
       const count = live ? radaCount(rt.matched_items) : radaCount(a.matched_items);
       const stamp = syncedAt ? new Date(syncedAt).toLocaleString('vi-VN') : '';
+      const paused = !!rt.auto_paused;
+      const pauseLabel = rt.goal_auto_paused ? 'Đạt mục tiêu' : 'Đã dừng auto';
+      const autoButton = running ? (paused
+        ? `<button type="button" class="button button-small button-secondary" data-auto-resume="${escapeHtml(a.id)}" ${rt.goal_auto_paused ? 'disabled' : ''}>${rt.goal_auto_paused ? 'Đạt mục tiêu' : 'Tiếp tục auto'}</button>`
+        : `<button type="button" class="button button-small button-secondary" data-auto-pause="${escapeHtml(a.id)}">Dừng auto</button>`) : '';
       return `<div class="account-row">
         <div><span class="account-name">${escapeHtml(a.username)}</span><span class="account-meta">${escapeHtml(a.server)} · CharID ${rt.char_id || '—'}</span></div>
         <div class="account-inventory">Rada ID 281<strong>${known ? escapeHtml(count) : '—'}</strong><small>${known ? (live ? 'Trực tiếp' : `Cập nhật ${escapeHtml(stamp)}`) : 'Chưa đồng bộ'}</small></div>
-        <div class="account-state"><span class="pill${running ? ' running' : ''}">${running ? 'Đang chạy' : 'Đã dừng'}</span><span class="account-status">${escapeHtml(rt.status_text || 'Chưa có trạng thái')}</span></div>
-        <div class="account-actions"><button type="button" class="button button-small button-secondary" data-start="${escapeHtml(a.id)}" ${running ? 'disabled' : ''}>Chạy</button><button type="button" class="button button-small button-secondary" data-stop="${escapeHtml(a.id)}" ${running ? '' : 'disabled'}>Dừng</button><button type="button" class="button button-small button-danger" data-delete="${escapeHtml(a.id)}">Xóa</button></div>
+        <div class="account-state"><span class="pill${paused ? ' paused' : running ? ' running' : ''}">${paused ? pauseLabel : running ? 'Đang chạy' : 'Đã dừng'}</span><span class="account-status">${escapeHtml(rt.status_text || 'Chưa có trạng thái')}</span></div>
+        <div class="account-actions"><button type="button" class="button button-small button-secondary" data-start="${escapeHtml(a.id)}" ${running ? 'disabled' : ''}>Chạy</button>${autoButton}<button type="button" class="button button-small button-secondary" data-stop="${escapeHtml(a.id)}" ${running ? '' : 'disabled'}>Đóng tab</button><button type="button" class="button button-small button-danger" data-delete="${escapeHtml(a.id)}">Xóa</button></div>
       </div>`;
     }).join('') : `<div class="empty">${allRows.length ? 'Không có tài khoản khớp bộ lọc.' : 'Chưa có tài khoản gửi. Thêm tài khoản ở form phía trên.'}</div>`;
     const history = (data.history || []).filter(h => h.status === 'success');
@@ -93,11 +103,11 @@
   field('settingsForm').addEventListener('submit', async event => {
     event.preventDefault();
     if (!state) return;
-    const itemId = intValue('itemId', 0, 32767), qty = intValue('qty', 1, 2147483647);
+    const itemId = intValue('itemId', 0, 32767), qty = intValue('qty', 1, 2147483647), radaGoal = intValue('radaGoal', 0, 1000000000);
     const mapId = intValue('mapId', 0, 255), zoneId = intValue('zoneId', 0, 99), partner = field('partner').value.trim();
-    if ([itemId, qty, mapId, zoneId].some(v => v === null) || !partner || partner.length > 80) { notice('Kiểm tra lại cấu hình và tên người nhận.', true); return; }
+    if ([itemId, qty, mapId, zoneId, radaGoal].some(v => v === null) || !partner || partner.length > 80) { notice('Kiểm tra lại cấu hình và tên người nhận.', true); return; }
     try {
-      const config = {...state.settings, target_item_ids:[itemId], rada_per_trade:qty, meet_map_id:mapId, meet_zone_id:zoneId, partner_name:partner, partner_char_id:0, scan_box:true, headless:false};
+      const config = {...state.settings, target_item_ids:[itemId], rada_per_trade:qty, rada_trade_goal:radaGoal, meet_map_id:mapId, meet_zone_id:zoneId, partner_name:partner, partner_char_id:0, scan_box:true, headless:false};
       await api.saveSettings(config);
       settingsDirty = false;
       draw(await api.bootstrap());
@@ -130,19 +140,26 @@
   field('accounts').addEventListener('click', async event => {
     const button = event.target.closest('button');
     if (!button || button.disabled) return;
-    const id = button.dataset.start || button.dataset.stop || button.dataset.delete;
+    const id = button.dataset.start || button.dataset.stop || button.dataset.delete || button.dataset.autoPause || button.dataset.autoResume;
     try {
       if (button.dataset.start) {
         if (settingsDirty) { notice('Lưu cấu hình trước khi chạy.', true); return; }
         if (!state?.settings?.partner_name) { notice('Nhập tên người nhận rồi lưu cấu hình.', true); return; }
         await api.startAccounts([id], false); notice('Đang mở tài khoản.');
-      } else if (button.dataset.stop) { await api.stopAccounts([id]); notice('Đã dừng tài khoản.'); }
+      } else if (button.dataset.autoPause) { await api.setAutoPaused(id, true); notice('Đã dừng auto, game vẫn mở. Giao dịch đang mở sẽ hoàn tất.'); }
+      else if (button.dataset.autoResume) { await api.setAutoPaused(id, false); notice('Đã tiếp tục auto giao dịch.'); }
+      else if (button.dataset.stop) { await api.stopAccounts([id]); notice('Đã đóng tab game.'); }
       else if (button.dataset.delete) { if (!window.confirm('Xóa tài khoản này?')) return; await api.deleteAccounts([id]); notice('Đã xóa tài khoản.'); }
       draw(await api.bootstrap());
     } catch (error) { notice(error.message, true); }
   });
   field('scanAccounts').addEventListener('click', async () => {
     try { const result = await api.scanAccounts(); notice(`Đang quét ${result.total} acc, từng acc sẽ tự đóng game sau khi đồng bộ.`); draw(await api.bootstrap()); }
+    catch (error) { notice(error.message, true); }
+  });
+  field('resetRadaCount').addEventListener('click', async () => {
+    if (!window.confirm('Reset bộ đếm rada về 0? Lịch sử vẫn giữ nguyên và auto có thể tiếp tục mời giao dịch.')) return;
+    try { await api.resetRadaCount(); draw(await api.bootstrap()); notice('Đã reset bộ đếm rada.'); }
     catch (error) { notice(error.message, true); }
   });
   field('historyRows').addEventListener('click', async event => {

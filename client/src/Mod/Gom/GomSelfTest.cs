@@ -24,6 +24,13 @@ namespace Mod.Gom
                 check("Gom.Name target waits for a live CharID before accepting trade", named.IsActive && !named.ShouldAcceptIncomingTrade(999));
                 check("Gom.Name target ignores clan prefix only", GomTradeEngine.MatchesPartnerName("[36b] NguoiNhan", "NguoiNhan") && !GomTradeEngine.MatchesPartnerName("OtherNguoiNhan", "NguoiNhan"));
 
+				var paused = new GomEngine(new GomBridge());
+				paused.Trade.Assign(new GomTradeAssignment { SessionId = "pause", Role = "giver", PartnerCharName = "NguoiNhan", FixedZone = true, ResolvePartnerByName = true });
+				paused.SetAutoEnabled(false);
+				bool keptTrade = paused.Trade.IsActive && !paused.AutoEnabled;
+				paused.SetAutoEnabled(true);
+				check("Gom.AutoPause keeps game and pending trade alive", keptTrade && paused.Trade.IsActive && paused.AutoEnabled);
+
                 // 2. Inventory filter option 30 & multi-ID slots & rejected slot skip
                 Item Mk(short tid, int qty, int idx, bool locked)
                 {

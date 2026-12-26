@@ -104,18 +104,21 @@ type Settings struct {
 	MaxTabs            int    `json:"max_tabs,omitempty"`
 
 	// Cài đặt lõi Gom Vật Phẩm
-	TargetItemIDs    []int  `json:"target_item_ids"`     // danh sách ID vật phẩm cần gom
-	ScanBox          bool   `json:"scan_box"`            // tự quét & rút vật phẩm khớp ID từ Rương nhà (Acc Chuyển)
-	AutoStoreBox     bool   `json:"auto_store_box"`      // Acc Nhận tự về nhà cất đồ vào Rương khi đầy hành trang
-	StrictCharIDLock bool   `json:"strict_char_id_lock"` // cấm tuyệt đối fallback so tên nhân vật, chỉ GD khi đúng CharID > 0
-	AutoStopWhenDone bool   `json:"auto_stop_when_done"` // Acc Chuyển sạch túi & rương tự tắt tab xoay acc kế
-	KeepReceiverOpen bool   `json:"keep_receiver_open"`  // giữ Acc Nhận luôn online khi còn Acc Chuyển chưa xong
-	MeetMapID        int    `json:"meet_map_id"`         // 5 (Đảo Kame) | 84 (Siêu Thị)
-	MeetZoneID       int    `json:"meet_zone_id"`        // -1 = tự chọn khu vắng (>=2)
-	TradeTimeoutSec  int    `json:"trade_timeout_sec"`
-	PartnerCharID    int    `json:"partner_char_id"` // CharID người nhận bên ngoài
-	PartnerName      string `json:"partner_name"`    // tên nhân vật người nhận bên ngoài
-	RadaPerTrade     int    `json:"rada_per_trade"`  // số rada tối đa mỗi lượt
+	TargetItemIDs      []int  `json:"target_item_ids"`     // danh sách ID vật phẩm cần gom
+	ScanBox            bool   `json:"scan_box"`            // tự quét & rút vật phẩm khớp ID từ Rương nhà (Acc Chuyển)
+	AutoStoreBox       bool   `json:"auto_store_box"`      // Acc Nhận tự về nhà cất đồ vào Rương khi đầy hành trang
+	StrictCharIDLock   bool   `json:"strict_char_id_lock"` // cấm tuyệt đối fallback so tên nhân vật, chỉ GD khi đúng CharID > 0
+	AutoStopWhenDone   bool   `json:"auto_stop_when_done"` // Acc Chuyển sạch túi & rương tự tắt tab xoay acc kế
+	KeepReceiverOpen   bool   `json:"keep_receiver_open"`  // giữ Acc Nhận luôn online khi còn Acc Chuyển chưa xong
+	MeetMapID          int    `json:"meet_map_id"`         // 5 (Đảo Kame) | 84 (Siêu Thị)
+	MeetZoneID         int    `json:"meet_zone_id"`        // -1 = tự chọn khu vắng (>=2)
+	TradeTimeoutSec    int    `json:"trade_timeout_sec"`
+	PartnerCharID      int    `json:"partner_char_id"` // CharID người nhận bên ngoài
+	PartnerName        string `json:"partner_name"`    // tên nhân vật người nhận bên ngoài
+	RadaPerTrade       int    `json:"rada_per_trade"`  // số rada tối đa mỗi lượt
+	RadaTradeGoal      int    `json:"rada_trade_goal"` // 0 = không giới hạn
+	RadaCountResetAt   int64  `json:"rada_count_reset_at"`
+	AutoPauseRequested bool   `json:"auto_pause_requested,omitempty"` // chỉ truyền khi mở hoặc đồng bộ client
 
 	// Tốc độ & Tối ưu VPS
 	GameSpeed   float64 `json:"game_speed"`
@@ -207,49 +210,52 @@ type ProxyItem struct {
 
 // AccountRuntime trạng thái live trong RAM của từng tab game.
 type AccountRuntime struct {
-	AccountID       string      `json:"account_id"`
-	Running         bool        `json:"running"`
-	Headless        bool        `json:"headless"`
-	Connected       bool        `json:"connected"`
-	Paused          bool        `json:"paused"`
-	PID             int         `json:"pid"`
-	HWND            uintptr     `json:"-"`
-	WindowTitle     string      `json:"window_title,omitempty"`
-	CharID          int         `json:"char_id"`
-	CharName        string      `json:"char_name"`
-	Gender          int         `json:"gender"`
-	MapID           int         `json:"map_id"`
-	MapName         string      `json:"map_name"`
-	ZoneID          int         `json:"zone_id"`
-	ZonePlayers     int         `json:"zone_players"`
-	ZoneMax         int         `json:"zone_max"`
-	CX              int         `json:"cx"`
-	CY              int         `json:"cy"`
-	HP              int64       `json:"hp"`
-	HPMax           int64       `json:"hp_max"`
-	MP              int64       `json:"mp"`
-	MPMax           int64       `json:"mp_max"`
-	Gold            int64       `json:"gold"`
-	BagUsed         int         `json:"bag_used"`
-	BagMax          int         `json:"bag_max"`
-	BagFree         int         `json:"bag_free"`
-	BoxUsed         int         `json:"box_used"`
-	BoxMax          int         `json:"box_max"`
-	BoxFree         int         `json:"box_free"`
-	BagMatchedQty   int         `json:"bag_matched_qty"`
-	BagMatchedSlots int         `json:"bag_matched_slots"`
-	BoxMatchedQty   int         `json:"box_matched_qty"`
-	BoxMatchedSlots int         `json:"box_matched_slots"`
-	MatchedItems    []ItemCount `json:"matched_items,omitempty"`
-	FSMState        string      `json:"fsm_state"`
-	StatusText      string      `json:"status_text"`
-	ActiveProxy     string      `json:"active_proxy"`
-	RamMB           int         `json:"ram_mb"`
-	LastHeartbeat   int64       `json:"last_heartbeat"`
-	StartedAt       int64       `json:"started_at"`
-	BlackScreen     bool        `json:"black_screen"`
-	LastError       string      `json:"last_error,omitempty"`
-	ActiveSessionID string      `json:"active_session_id,omitempty"`
+	AccountID        string      `json:"account_id"`
+	Running          bool        `json:"running"`
+	Headless         bool        `json:"headless"`
+	Connected        bool        `json:"connected"`
+	Paused           bool        `json:"paused"`
+	AutoPaused       bool        `json:"auto_paused"`
+	ManualAutoPaused bool        `json:"manual_auto_paused"`
+	GoalAutoPaused   bool        `json:"goal_auto_paused"`
+	PID              int         `json:"pid"`
+	HWND             uintptr     `json:"-"`
+	WindowTitle      string      `json:"window_title,omitempty"`
+	CharID           int         `json:"char_id"`
+	CharName         string      `json:"char_name"`
+	Gender           int         `json:"gender"`
+	MapID            int         `json:"map_id"`
+	MapName          string      `json:"map_name"`
+	ZoneID           int         `json:"zone_id"`
+	ZonePlayers      int         `json:"zone_players"`
+	ZoneMax          int         `json:"zone_max"`
+	CX               int         `json:"cx"`
+	CY               int         `json:"cy"`
+	HP               int64       `json:"hp"`
+	HPMax            int64       `json:"hp_max"`
+	MP               int64       `json:"mp"`
+	MPMax            int64       `json:"mp_max"`
+	Gold             int64       `json:"gold"`
+	BagUsed          int         `json:"bag_used"`
+	BagMax           int         `json:"bag_max"`
+	BagFree          int         `json:"bag_free"`
+	BoxUsed          int         `json:"box_used"`
+	BoxMax           int         `json:"box_max"`
+	BoxFree          int         `json:"box_free"`
+	BagMatchedQty    int         `json:"bag_matched_qty"`
+	BagMatchedSlots  int         `json:"bag_matched_slots"`
+	BoxMatchedQty    int         `json:"box_matched_qty"`
+	BoxMatchedSlots  int         `json:"box_matched_slots"`
+	MatchedItems     []ItemCount `json:"matched_items,omitempty"`
+	FSMState         string      `json:"fsm_state"`
+	StatusText       string      `json:"status_text"`
+	ActiveProxy      string      `json:"active_proxy"`
+	RamMB            int         `json:"ram_mb"`
+	LastHeartbeat    int64       `json:"last_heartbeat"`
+	StartedAt        int64       `json:"started_at"`
+	BlackScreen      bool        `json:"black_screen"`
+	LastError        string      `json:"last_error,omitempty"`
+	ActiveSessionID  string      `json:"active_session_id,omitempty"`
 }
 
 // AccountRow kết hợp Account cấu hình + AccountRuntime cho bảng Web UI.

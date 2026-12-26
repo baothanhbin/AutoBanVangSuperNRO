@@ -60,6 +60,41 @@ func TestVaultEncryptAndReload(t *testing.T) {
 	}
 }
 
+func TestRadaTradeCounterAcrossAccountsAndReset(t *testing.T) {
+	st, err := New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := model.NowMillis()
+	for _, rec := range []model.TradeHistoryRecord{
+		{ID: "a", GiverID: "acc-a", Timestamp: now - 2, Status: "success", Items: []model.ItemCount{{ItemID: 281, Qty: 16}, {ItemID: 381, Qty: 3}}},
+		{ID: "b", GiverID: "acc-b", Timestamp: now - 1, Status: "success", Items: []model.ItemCount{{ItemID: 281, Qty: 12}}},
+		{ID: "cancel", GiverID: "acc-c", Timestamp: now, Status: "cancelled", Items: []model.ItemCount{{ItemID: 281, Qty: 4}}},
+	} {
+		if err := st.AppendHistory(rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := st.CountTradedRada(); got != 28 {
+		t.Fatalf("got %d rada, want 28", got)
+	}
+	if err := st.ResetRadaCounter(); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.CountTradedRada(); got != 0 {
+		t.Fatalf("reset counter = %d, want 0", got)
+	}
+	if len(st.GetHistory(0)) != 3 {
+		t.Fatal("reset deleted trade history")
+	}
+	if err := st.AppendHistory(model.TradeHistoryRecord{ID: "after", Timestamp: st.GetSettings().RadaCountResetAt + 1, Status: "success", Items: []model.ItemCount{{ItemID: 281, Qty: 5}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.CountTradedRada(); got != 5 {
+		t.Fatalf("counter after reset = %d, want 5", got)
+	}
+}
+
 func TestExportHistoryCSV(t *testing.T) {
 	st, err := New(t.TempDir())
 	if err != nil {

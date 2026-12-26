@@ -21,6 +21,7 @@ func (m *Manager) onHello(accountID, username, role string, pid int, sig string)
 	if !ok {
 		return
 	}
+	reached := m.goalReached()
 	m.mu.Lock()
 	rt, exists := m.runtimes[accountID]
 	if !exists {
@@ -33,6 +34,10 @@ func (m *Manager) onHello(accountID, username, role string, pid int, sig string)
 		rt.PID = pid
 	}
 	rt.LastHeartbeat = model.NowMillis()
+	scanning := m.scanAccounts[accountID]
+	rt.GoalAutoPaused = reached && !scanning
+	rt.AutoPaused = rt.ManualAutoPaused || rt.GoalAutoPaused
+	autoEnabled := !rt.AutoPaused
 	rt.StatusText = "Đã kết nối IPC — chờ đồng bộ túi/rương..."
 	m.mu.Unlock()
 
@@ -40,14 +45,12 @@ func (m *Manager) onHello(accountID, username, role string, pid int, sig string)
 		m.trade.OnReceiverConnected(acc)
 	}
 	cfg := m.store.GetSettings()
-	m.mu.RLock()
-	scanning := m.scanAccounts[accountID]
-	m.mu.RUnlock()
 	if scanning {
 		cfg.TargetItemIDs = []int{model.RadaItemID}
 		cfg.PartnerName = ""
 		cfg.ScanBox = true
 	}
+	cfg.AutoPauseRequested = !autoEnabled
 	_ = m.hub.Send(accountID, socket.ServerCmd{
 		Cmd: "config_sync",
 		Data: map[string]interface{}{
@@ -56,6 +59,7 @@ func (m *Manager) onHello(accountID, username, role string, pid int, sig string)
 			"settings":       cfg,
 		},
 	})
+	_ = m.hub.Send(accountID, socket.ServerCmd{Cmd: "auto_control", Data: map[string]bool{"enabled": autoEnabled}})
 	m.notifyUI()
 }
 
@@ -147,9 +151,13 @@ func (m *Manager) onTradeProgress(accountID string, p socket.TradeProgressPayloa
 			}
 		}
 		m.mu.RUnlock()
+		tradeAt := model.NowMillis()
+		if tradeAt <= cfg.RadaCountResetAt {
+			tradeAt = cfg.RadaCountResetAt + 1
+		}
 		rec := model.TradeHistoryRecord{
-			ID:        fmt.Sprintf("%s-%d", p.SessionID, model.NowMillis()),
-			Timestamp: model.NowMillis(), Server: acc.Server,
+			ID:        fmt.Sprintf("%s-%d", p.SessionID, tradeAt),
+			Timestamp: tradeAt, Server: acc.Server,
 			GiverID: accountID, GiverName: giverName, GiverCharID: giverCharID,
 			ReceiverName: cfg.PartnerName, ReceiverCharID: p.PartnerCharID,
 			Items: p.TransferredItems, TotalQty: p.ActualQty,
@@ -159,6 +167,7 @@ func (m *Manager) onTradeProgress(accountID string, p socket.TradeProgressPayloa
 			m.addLog("ERR", accountID, acc.Username, acc.Server, "Không lưu được lịch sử giao dịch: "+err.Error())
 			return
 		}
+		m.RefreshAutoControl()
 		if m.sheets != nil {
 			go func() {
 				if err := m.sheets.AppendTrade(context.Background(), rec); err != nil {

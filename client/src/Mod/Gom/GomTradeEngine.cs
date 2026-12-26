@@ -53,6 +53,15 @@ namespace Mod.Gom
         public GomTradeSubState SubState => _sub;
         public string StatusText => _status;
 
+		public void ResetPrePanelTimeout()
+		{
+			if (_active != null && _sub <= GomTradeSubState.ApproachPartner)
+			{
+				_active.AssignedAtMs = Environment.TickCount64;
+				_subEnteredAt = _active.AssignedAtMs;
+			}
+		}
+
         /// <summary>
         /// KHÓA CỨNG CHARID: chỉ trả true khi PartnerCharId > 0 và inviterCharId == PartnerCharId.
         /// Cấm tuyệt đối fallback so theo tên nhân vật để triệt tiêu 100% rủi ro GD nhầm.

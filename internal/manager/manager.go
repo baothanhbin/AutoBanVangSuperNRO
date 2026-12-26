@@ -149,6 +149,7 @@ func (m *Manager) startAccount(accountID string, headlessOverride *bool, invento
 		return fmt.Errorf("không tìm thấy tài khoản %s", accountID)
 	}
 	cfg := m.store.GetSettings()
+	goalReached := cfg.RadaTradeGoal > 0 && m.store.CountTradedRada() >= cfg.RadaTradeGoal
 	if len(cfg.TargetItemIDs) == 0 {
 		return fmt.Errorf("chưa cấu hình ID vật phẩm cần gom — hãy nhập ít nhất 1 ID trước khi chạy")
 	}
@@ -163,6 +164,7 @@ func (m *Manager) startAccount(accountID string, headlessOverride *bool, invento
 		cfg.PartnerName = ""
 		cfg.ScanBox = true
 	}
+	cfg.AutoPauseRequested = goalReached && !inventoryOnly
 
 	m.mu.Lock()
 	if cur, exists := m.runtimes[accountID]; exists && cur.Running {
@@ -201,12 +203,14 @@ func (m *Manager) startAccount(accountID string, headlessOverride *bool, invento
 	m.lastStartAt = time.Now()
 
 	rt := &model.AccountRuntime{
-		AccountID:  accountID,
-		Running:    true,
-		Headless:   headless,
-		FSMState:   "LAUNCHING",
-		StatusText: "Đang khởi chạy...",
-		StartedAt:  model.NowMillis(),
+		AccountID:      accountID,
+		Running:        true,
+		GoalAutoPaused: goalReached && !inventoryOnly,
+		AutoPaused:     goalReached && !inventoryOnly,
+		Headless:       headless,
+		FSMState:       "LAUNCHING",
+		StatusText:     "Đang khởi chạy...",
+		StartedAt:      model.NowMillis(),
 	}
 	m.runtimes[accountID] = rt
 	if inventoryOnly {
@@ -318,6 +322,9 @@ func (m *Manager) StopAccount(accountID, reason string) {
 		headless = rt.Headless
 		rt.Running = false
 		rt.Connected = false
+		rt.AutoPaused = false
+		rt.ManualAutoPaused = false
+		rt.GoalAutoPaused = false
 		rt.PID = 0
 		rt.HWND = 0
 		rt.ActiveSessionID = ""

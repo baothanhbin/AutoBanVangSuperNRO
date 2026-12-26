@@ -406,6 +406,9 @@ namespace Mod.Gom
                         case "resume":
                             eng.Config.Paused = false;
                             break;
+						case "auto_control":
+							eng.SetAutoEnabled(GomRuntimeConfig.Bool(data, "enabled", true));
+							break;
                         case "captcha_answer":
                             string ans = GomRuntimeConfig.Str(data, "answer", "");
                             if (!string.IsNullOrEmpty(ans)) CaptchaSender.Instance.EnqueueAnswer(ans);

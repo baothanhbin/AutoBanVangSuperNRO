@@ -208,6 +208,13 @@ func NormalizeSettings(cfg model.Settings) model.Settings {
 	if cfg.RadaPerTrade < 1 {
 		cfg.RadaPerTrade = 1
 	}
+	if cfg.RadaTradeGoal < 0 {
+		cfg.RadaTradeGoal = 0
+	}
+	if cfg.RadaCountResetAt < 0 {
+		cfg.RadaCountResetAt = 0
+	}
+	cfg.AutoPauseRequested = false
 	if cfg.TradeTimeoutSec < 30 || cfg.TradeTimeoutSec > 600 {
 		cfg.TradeTimeoutSec = def.TradeTimeoutSec
 	}

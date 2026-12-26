@@ -16,6 +16,7 @@
       <div class="overview-item"><span>Tài khoản gửi</span><strong id="totalAccounts">0</strong></div>
       <div class="overview-item"><span>Đang chạy</span><strong id="runningAccounts">0</strong></div>
       <div class="overview-item"><span>Rada đã đồng bộ</span><strong id="syncedRada">0</strong></div>
+      <div class="overview-item overview-progress"><span>Đã giao dịch ID 281</span><strong id="tradedRada">0</strong><small id="tradeGoalStatus">Chưa đặt mục tiêu</small><button id="resetRadaCount" type="button" class="button button-small button-secondary">Reset bộ đếm</button></div>
     </div>
     <form id="settingsForm" class="panel">
       <div class="panel-head"><div><h2>Cấu hình giao dịch</h2><p>Người nhận cần online, cùng máy chủ, map và khu.</p></div><span class="step">01</span></div>
@@ -25,6 +26,7 @@
         <div class="field"><label for="mapId">Map giao dịch</label><input id="mapId" type="number" min="0" max="255" placeholder="Ví dụ: 0" required><small>Gợi ý: 0</small></div>
         <div class="field"><label for="zoneId">Khu giao dịch</label><input id="zoneId" type="number" min="0" max="99" placeholder="Ví dụ: 9" required><small>Gợi ý: 9</small></div>
         <div class="field field-wide"><label for="partner">Tên nhân vật người nhận</label><input id="partner" type="text" maxlength="80" placeholder="Ví dụ: 36yendinh" required><small>Tool tìm đúng tên trong khu, rồi xác minh CharID trước khi mời.</small></div>
+        <div class="field field-wide"><label for="radaGoal">Mục tiêu tổng rada ID 281 cần giao dịch</label><input id="radaGoal" type="number" min="0" max="1000000000" placeholder="Ví dụ: 80" required><small>Tính các giao dịch thành công của mọi tài khoản từ lịch sử. Nhập 0 để không giới hạn.</small></div>
       </div>
       <div class="panel-actions"><button id="save" type="submit" class="button button-primary">Lưu cấu hình</button><span id="savedHint" class="save-hint"></span></div>
     </form>

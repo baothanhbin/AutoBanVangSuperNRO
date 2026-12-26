@@ -175,6 +175,9 @@ func (m *Manager) BroadcastConfig() {
 			accountCfg := cfg
 			m.mu.RLock()
 			scanning := m.scanAccounts[a.ID]
+			if rt := m.runtimes[a.ID]; rt != nil {
+				accountCfg.AutoPauseRequested = rt.AutoPaused
+			}
 			m.mu.RUnlock()
 			if scanning {
 				accountCfg.TargetItemIDs = []int{model.RadaItemID}

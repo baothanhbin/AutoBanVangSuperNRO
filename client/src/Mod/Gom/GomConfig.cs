@@ -30,6 +30,7 @@ namespace Mod.Gom
         public double GameSpeed = 1.5;
         public int CharSpeed = 9;
         public bool Paused;
+		public bool AutoPauseRequested;
 
         public bool IsReceiver => string.Equals(Role, "receiver", StringComparison.OrdinalIgnoreCase);
 
@@ -75,6 +76,7 @@ namespace Mod.Gom
             PartnerCharId = System.Math.Max(0, Int(s, "partner_char_id", PartnerCharId));
             PartnerName = Str(s, "partner_name", PartnerName).Trim();
             RadaPerTrade = System.Math.Max(1, Int(s, "rada_per_trade", RadaPerTrade));
+			AutoPauseRequested = Bool(s, "auto_pause_requested", AutoPauseRequested);
             TradeTimeoutSec = System.Math.Clamp(Int(s, "trade_timeout_sec", TradeTimeoutSec), 30, 600);
             GameSpeed = System.Math.Clamp(Dbl(s, "game_speed", GameSpeed), 1.0, 4.0);
             CharSpeed = System.Math.Clamp(Int(s, "char_speed", CharSpeed), 4, 15);

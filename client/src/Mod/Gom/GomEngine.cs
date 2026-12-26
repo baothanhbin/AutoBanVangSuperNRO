@@ -13,6 +13,7 @@ namespace Mod.Gom
         private readonly GomBridge _bridge;
         public GomRuntimeConfig Config = new GomRuntimeConfig();
         public readonly GomTradeEngine Trade;
+		public bool AutoEnabled { get; private set; } = true;
 
         public string FsmState { get; private set; } = "INIT";
         public string StatusText { get; private set; } = "Khởi tạo...";
@@ -27,6 +28,7 @@ namespace Mod.Gom
         private long _lastBeanAt;
         private long _doneStopAt;
         private long _lastLocalAssignAt;
+		private bool _bridgeReadyLastTick;
         private int _localRound;
 
         public GomEngine(GomBridge bridge)
@@ -49,6 +51,7 @@ namespace Mod.Gom
             string prevPartner = Config.PartnerName;
             int prevQty = Config.RadaPerTrade, prevMap = Config.MeetMapId, prevZone = Config.MeetZoneId;
             Config.ApplyJson(data);
+			SetAutoEnabled(!Config.AutoPauseRequested);
             ModConfig.GameSpeed = Config.GameSpeed;
             _captchaRetryRequested = true;
 
@@ -90,6 +93,13 @@ namespace Mod.Gom
         }
 
         public void RequestInventorySync() => _syncRequested = true;
+
+		public void SetAutoEnabled(bool enabled)
+		{
+			if (enabled && !AutoEnabled) Trade.ResetPrePanelTimeout();
+			AutoEnabled = enabled;
+			Config.AutoPauseRequested = !enabled;
+		}
         public void OnZoneListReceived() => Trade.OnZoneListReceived();
 
         public void OnDisconnected()
@@ -99,6 +109,7 @@ namespace Mod.Gom
             _syncRequested = false;
             _inGameSinceMs = 0;
             _doneStopAt = 0;
+			_bridgeReadyLastTick = false;
             Trade.OnCancelCommand("", "Mất kết nối máy chủ");
         }
 
@@ -116,6 +127,9 @@ namespace Mod.Gom
                 return;
             }
             if (_inGameSinceMs == 0) _inGameSinceMs = now;
+			bool bridgeReady = _bridge.IsConnected;
+			if (bridgeReady && !_bridgeReadyLastTick) Trade.ResetPrePanelTimeout();
+			_bridgeReadyLastTick = bridgeReady;
             if (Config.Paused)
             {
                 SetState("PAUSED", "Đang tạm dừng");
@@ -168,6 +182,11 @@ namespace Mod.Gom
             }
 
             // Task(80): Chạy TradeEngine gom vật phẩm 1-1
+            if ((!AutoEnabled || !bridgeReady) && (!Trade.IsActive || Trade.SubState <= GomTradeSubState.ApproachPartner))
+            {
+				SetState("AUTO_PAUSED", !AutoEnabled ? "Đã dừng auto — game vẫn mở" : "Chờ kết nối tool — chưa mời GD");
+                return;
+            }
             Trade.Tick(now, Config);
             if (Trade.IsActive)
             {
@@ -176,6 +195,11 @@ namespace Mod.Gom
                 SetState(tag, Trade.StatusText);
                 return;
             }
+			if (!AutoEnabled || !bridgeReady)
+			{
+				SetState("AUTO_PAUSED", !AutoEnabled ? "Đã dừng auto — game vẫn mở" : "Chờ kết nối tool — chưa mời GD");
+				return;
+			}
 
             // Chế độ rada một tài khoản: giao dịch trực tiếp với CharID do người dùng nhập.
             if (!Config.IsReceiver && !string.IsNullOrWhiteSpace(Config.PartnerName))

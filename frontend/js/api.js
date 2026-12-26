@@ -22,6 +22,8 @@ window.GomApi = (() => {
     startAccounts: (ids, headless) => req("/api/accounts/start", { ids, headless }),
     scanAccounts: () => req("/api/accounts/scan", {}),
     stopAccounts: (ids) => req("/api/accounts/stop", { ids }),
+    setAutoPaused: (id, paused) => req("/api/accounts/auto", { id, paused }),
+    resetRadaCount: () => req("/api/rada/reset", {}),
     startBatch: (headless) => req("/api/batch/start", { headless }),
     stopBatch: () => req("/api/batch/stop", {}),
     stopAll: () => req("/api/stop_all", {}),

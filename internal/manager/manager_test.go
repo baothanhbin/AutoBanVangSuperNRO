@@ -69,3 +69,49 @@ func TestInventoryScanWaitsForBoxAndPersistsRada(t *testing.T) {
 		t.Fatalf("bad persisted scan: %+v", after)
 	}
 }
+
+func TestAutoGoalPausesEveryRunningAccountAndKeepsManualPause(t *testing.T) {
+	dir := t.TempDir()
+	st, err := store.New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := st.UpsertAccount(model.Account{Username: "first", Role: model.RoleSender, Server: "sv1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := st.UpsertAccount(model.Account{Username: "second", Role: model.RoleSender, Server: "sv1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := st.GetSettings()
+	cfg.RadaTradeGoal = 5
+	cfg.PartnerName = "receiver"
+	if _, err := st.SaveSettings(cfg); err != nil {
+		t.Fatal(err)
+	}
+	mgr := New(st, dir, nil)
+	defer mgr.cancel()
+	mgr.runtimes[first.ID] = &model.AccountRuntime{AccountID: first.ID, Running: true}
+	mgr.runtimes[second.ID] = &model.AccountRuntime{AccountID: second.ID, Running: true}
+	if err := mgr.SetAutoPaused(first.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	mgr.onTradeProgress(second.ID, socket.TradeProgressPayload{Stage: "completed", SessionID: "trade", ActualQty: 5, PartnerCharID: 123, TransferredItems: []model.ItemCount{{ItemID: 281, Qty: 5}}})
+	if st.CountTradedRada() != 5 {
+		t.Fatal("completed trade was not counted")
+	}
+	if !mgr.runtimes[first.ID].AutoPaused || !mgr.runtimes[second.ID].GoalAutoPaused {
+		t.Fatal("goal did not pause both accounts")
+	}
+	if err := mgr.SetAutoPaused(second.ID, false); err == nil {
+		t.Fatal("resumed auto after reaching goal")
+	}
+	if err := st.ResetRadaCounter(); err != nil {
+		t.Fatal(err)
+	}
+	mgr.RefreshAutoControl()
+	if !mgr.runtimes[first.ID].AutoPaused || mgr.runtimes[second.ID].AutoPaused {
+		t.Fatal("reset did not preserve manual pause and release goal pause")
+	}
+}

@@ -28,6 +28,7 @@ namespace Mod.Gom
             if (!string.IsNullOrEmpty(pf)) _engine.Config = GomRuntimeConfig.FromFile(pf);
             string role = ModConfig.GetExtra("role");
             if (!string.IsNullOrEmpty(role)) _engine.Config.Role = role.Trim().ToLowerInvariant();
+			_engine.SetAutoEnabled(!_engine.Config.AutoPauseRequested);
             _bridge.Start(_engine.Config.Role);
         }
 

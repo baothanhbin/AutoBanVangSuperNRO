@@ -46,6 +46,7 @@ type BootstrapPayload struct {
 	Logs        []model.LogEntry            `json:"logs"`
 	Presets     []model.ItemPreset          `json:"presets"`
 	SheetStatus string                      `json:"sheet_status"`
+	RadaTraded  int                         `json:"rada_traded"`
 }
 
 func NewApp(st *store.Store, dataDir string, onQuit func()) *App {
@@ -102,6 +103,7 @@ func (a *App) Bootstrap() BootstrapPayload {
 		Logs:        a.mgr.GetLogs(200),
 		Presets:     model.CommonItemPresets(),
 		SheetStatus: a.sheetStatus,
+		RadaTraded:  a.store.CountTradedRada(),
 	}
 }
 

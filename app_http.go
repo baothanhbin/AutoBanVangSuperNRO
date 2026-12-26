@@ -188,6 +188,25 @@ func (a *App) BuildHandler() http.Handler {
 		}
 		writeJSON(w, 200, map[string]interface{}{"ok": true})
 	})
+	mux.HandleFunc("/api/accounts/auto", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeErr(w, 405, "Chỉ hỗ trợ POST")
+			return
+		}
+		var req struct {
+			ID     string `json:"id"`
+			Paused bool   `json:"paused"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.ID) == "" {
+			writeErr(w, 400, "Thiếu tài khoản")
+			return
+		}
+		if err := a.mgr.SetAutoPaused(req.ID, req.Paused); err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		writeJSON(w, 200, map[string]interface{}{"ok": true})
+	})
 
 	mux.HandleFunc("/api/batch/start", func(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "chế độ rada chỉ chạy từng tài khoản gửi")
@@ -227,8 +246,22 @@ func (a *App) BuildHandler() http.Handler {
 			return
 		}
 		a.mgr.BroadcastConfig()
+		a.mgr.RefreshAutoControl()
 		a.BroadcastStateChange()
 		writeJSON(w, 200, map[string]interface{}{"ok": true, "settings": saved})
+	})
+	mux.HandleFunc("/api/rada/reset", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeErr(w, 405, "Chỉ hỗ trợ POST")
+			return
+		}
+		if err := a.store.ResetRadaCounter(); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		a.mgr.RefreshAutoControl()
+		a.BroadcastStateChange()
+		writeJSON(w, 200, map[string]interface{}{"ok": true})
 	})
 
 	mux.HandleFunc("/api/trade/cancel", func(w http.ResponseWriter, r *http.Request) {
@@ -254,6 +287,7 @@ func (a *App) BuildHandler() http.Handler {
 			writeErr(w, 500, err.Error())
 			return
 		}
+		a.mgr.RefreshAutoControl()
 		a.BroadcastStateChange()
 		writeJSON(w, 200, map[string]interface{}{"ok": true})
 	})
@@ -280,6 +314,7 @@ func (a *App) BuildHandler() http.Handler {
 			writeErr(w, 404, "Không tìm thấy lịch sử")
 			return
 		}
+		a.mgr.RefreshAutoControl()
 		a.BroadcastStateChange()
 		writeJSON(w, 200, map[string]interface{}{"ok": true})
 	})
