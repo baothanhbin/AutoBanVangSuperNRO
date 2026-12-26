@@ -816,172 +816,187 @@ impl UiApp {
             small_label(ui, "Không có tài khoản khớp bộ lọc.");
             return;
         }
+
         let target_281 = has_id_281(&self.state["settings"]["target_item_ids"]);
-        let table_width = ui.available_width().max(950.0);
-        let status_width = (table_width - 240.0 - 90.0 - 300.0 - 54.0).max(220.0);
-        egui::ScrollArea::horizontal().show(ui, |ui| {
-            ui.set_min_width(table_width);
-            egui::Grid::new("accounts_grid")
-                .num_columns(4)
-                .spacing([18.0, 8.0])
-                .striped(true)
-                .show(ui, |ui| {
-                    for (label, width) in [
-                        ("Tài khoản", 240.0),
-                        ("Rada ID 281", 90.0),
-                        ("Trạng thái", status_width),
-                        ("Thao tác", 300.0),
-                    ] {
-                        ui.add_sized(
-                            [width, 20.0],
-                            egui::Label::new(RichText::new(label).size(12.0).color(MUTED))
-                                .halign(egui::Align::Min),
-                        );
-                    }
-                    ui.end_row();
-                    for row in rows {
-                        let account = &row["account"];
-                        let runtime = &row["runtime"];
-                        let id = text(account, "id");
-                        let running = flag(runtime, "running");
-                        let paused = flag(runtime, "auto_paused");
-                        let live = running && flag(runtime, "connected") && target_281;
-                        let known = live
-                            || (number(account, "last_inventory_sync") > 0
-                                && has_id_281(&account["last_inventory_target_ids"]));
-                        let qty = if live {
-                            rada_qty(&runtime["matched_items"])
-                        } else {
-                            rada_qty(&account["matched_items"])
-                        };
-                        ui.vertical(|ui| {
-                            ui.set_min_width(240.0);
-                            ui.label(RichText::new(text(account, "username")).strong().color(INK));
-                            small_label(
-                                ui,
-                                format!(
-                                    "{} · CharID {}",
-                                    text(account, "server"),
-                                    number(runtime, "char_id")
-                                ),
-                            );
-                        });
-                        ui.add_sized(
-                            [90.0, 24.0],
-                            egui::Label::new(
-                                RichText::new(if known { qty.to_string() } else { "—".into() })
-                                    .strong()
-                                    .color(INK),
-                            )
-                            .halign(egui::Align::Min),
-                        );
-                        ui.vertical(|ui| {
-                            ui.set_min_width(status_width);
-                            let status = if flag(runtime, "goal_auto_paused") {
-                                "Đạt mục tiêu"
-                            } else if paused {
-                                "Đã dừng auto"
-                            } else if running {
-                                "Đang chạy"
-                            } else {
-                                "Đã dừng"
-                            };
-                            let status_color = if running && !paused {
-                                Color32::from_rgb(30, 134, 88)
-                            } else if paused {
-                                ACCENT
-                            } else {
-                                MUTED
-                            };
-                            ui.colored_label(status_color, format!("● {status}"));
-                            let detail = text(runtime, "status_text");
-                            if !detail.is_empty() {
-                                small_label(ui, detail);
-                            }
-                        });
-                        ui.horizontal(|ui| {
-                            ui.set_min_width(300.0);
-                            if !running
-                                && ui.add_enabled(!self.busy, primary_button("Chạy")).clicked()
-                            {
-                                if self.settings_dirty {
-                                    self.error("Lưu cấu hình trước khi chạy.");
-                                } else if text(&self.state["settings"], "partner_name").is_empty() {
-                                    self.error("Nhập tên người nhận rồi lưu cấu hình.");
-                                } else {
-                                    self.dispatch(
-                                        ctx,
-                                        "/api/accounts/start",
-                                        json!({"ids": [id], "headless": false}),
-                                        "Đang mở tài khoản.",
-                                        ActionKind::Generic,
+        let row_width = ui.available_width().max(950.0);
+        let status_width = (row_width - 24.0 - 250.0 - 100.0 - 320.0 - 27.0).max(200.0);
+        egui::ScrollArea::horizontal()
+            .id_salt("account_rows")
+            .show(ui, |ui| {
+                ui.set_min_width(row_width);
+                for (index, row) in rows.iter().enumerate() {
+                    let account = &row["account"];
+                    let runtime = &row["runtime"];
+                    let running = flag(runtime, "running");
+                    let paused = flag(runtime, "auto_paused");
+                    let live = running && flag(runtime, "connected") && target_281;
+                    let known = live
+                        || (number(account, "last_inventory_sync") > 0
+                            && has_id_281(&account["last_inventory_target_ids"]));
+                    let qty = if live {
+                        rada_qty(&runtime["matched_items"])
+                    } else {
+                        rada_qty(&account["matched_items"])
+                    };
+                    let status = if flag(runtime, "goal_auto_paused") {
+                        "Đạt mục tiêu"
+                    } else if paused {
+                        "Đã dừng auto"
+                    } else if running {
+                        "Đang chạy"
+                    } else {
+                        "Đã dừng"
+                    };
+                    let status_color = if running && !paused {
+                        Color32::from_rgb(30, 134, 88)
+                    } else if paused {
+                        ACCENT
+                    } else {
+                        MUTED
+                    };
+                    let fill = if index % 2 == 0 {
+                        SURFACE
+                    } else {
+                        Color32::from_rgb(249, 250, 252)
+                    };
+                    egui::Frame::new()
+                        .fill(fill)
+                        .stroke(egui::Stroke::new(1.0, BORDER))
+                        .corner_radius(egui::CornerRadius::same(8))
+                        .inner_margin(egui::Margin::symmetric(12, 9))
+                        .show(ui, |ui| {
+                            ui.set_width(row_width - 24.0);
+                            ui.horizontal(|ui| {
+                                ui.vertical(|ui| {
+                                    ui.set_width(250.0);
+                                    ui.label(
+                                        RichText::new(text(account, "username"))
+                                            .strong()
+                                            .color(INK),
                                     );
-                                }
-                            }
-                            if running {
-                                if paused {
-                                    if ui
-                                        .add_enabled(
-                                            !self.busy && !flag(runtime, "goal_auto_paused"),
-                                            egui::Button::new("Tiếp tục auto"),
-                                        )
-                                        .clicked()
-                                    {
-                                        self.dispatch(
-                                            ctx,
-                                            "/api/accounts/auto",
-                                            json!({"id": id, "paused": false}),
-                                            "Đã tiếp tục auto giao dịch.",
-                                            ActionKind::Generic,
-                                        );
+                                    small_label(
+                                        ui,
+                                        format!(
+                                            "{} · CharID {}",
+                                            text(account, "server"),
+                                            number(runtime, "char_id")
+                                        ),
+                                    );
+                                });
+                                ui.vertical(|ui| {
+                                    ui.set_width(100.0);
+                                    small_label(ui, "Rada ID 281");
+                                    ui.label(
+                                        RichText::new(if known {
+                                            qty.to_string()
+                                        } else {
+                                            "—".into()
+                                        })
+                                        .strong()
+                                        .color(INK),
+                                    );
+                                });
+                                ui.vertical(|ui| {
+                                    ui.set_width(status_width);
+                                    small_label(ui, "Trạng thái");
+                                    ui.colored_label(status_color, format!("● {status}"));
+                                    let detail = text(runtime, "status_text");
+                                    if running && !detail.is_empty() {
+                                        small_label(ui, detail);
                                     }
-                                } else if ui
-                                    .add_enabled(!self.busy, egui::Button::new("Dừng auto"))
-                                    .clicked()
-                                {
-                                    self.dispatch(
-                                        ctx,
-                                        "/api/accounts/auto",
-                                        json!({"id": id, "paused": true}),
-                                        "Đã dừng auto; game vẫn mở.",
-                                        ActionKind::Generic,
-                                    );
-                                }
-                            }
-                            if running
-                                && ui
-                                    .add_enabled(!self.busy, egui::Button::new("Đóng tab"))
-                                    .clicked()
-                            {
-                                self.dispatch(
-                                    ctx,
-                                    "/api/accounts/stop",
-                                    json!({"ids": [id]}),
-                                    "Đã đóng tab game.",
-                                    ActionKind::Generic,
+                                });
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(320.0, 48.0),
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| self.account_row_actions(ui, ctx, account, runtime),
                                 );
-                            }
-                            if ui
-                                .add_enabled(
-                                    !self.busy,
-                                    egui::Button::new(
-                                        RichText::new("Xóa").color(Color32::from_rgb(158, 50, 50)),
-                                    ),
-                                )
-                                .clicked()
-                            {
-                                self.confirm(
-                                    format!("Xóa tài khoản {}?", text(account, "username")),
-                                    "/api/accounts/delete",
-                                    json!({"ids": [id]}),
-                                    "Đã xóa tài khoản.",
-                                );
-                            }
+                            });
                         });
-                        ui.end_row();
-                    }
-                });
-        });
+                    ui.add_space(6.0);
+                }
+            });
+    }
+
+    fn account_row_actions(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        account: &Value,
+        runtime: &Value,
+    ) {
+        let id = text(account, "id");
+        let running = flag(runtime, "running");
+        let paused = flag(runtime, "auto_paused");
+        if ui
+            .add_enabled(
+                !self.busy,
+                egui::Button::new(RichText::new("Xóa").color(Color32::from_rgb(158, 50, 50))),
+            )
+            .clicked()
+        {
+            self.confirm(
+                format!("Xóa tài khoản {}?", text(account, "username")),
+                "/api/accounts/delete",
+                json!({"ids": [id.clone()]}),
+                "Đã xóa tài khoản.",
+            );
+        }
+        if running {
+            if ui
+                .add_enabled(!self.busy, egui::Button::new("Đóng tab"))
+                .clicked()
+            {
+                self.dispatch(
+                    ctx,
+                    "/api/accounts/stop",
+                    json!({"ids": [id.clone()]}),
+                    "Đã đóng tab game.",
+                    ActionKind::Generic,
+                );
+            }
+            if paused {
+                if ui
+                    .add_enabled(
+                        !self.busy && !flag(runtime, "goal_auto_paused"),
+                        egui::Button::new("Tiếp tục auto"),
+                    )
+                    .clicked()
+                {
+                    self.dispatch(
+                        ctx,
+                        "/api/accounts/auto",
+                        json!({"id": id, "paused": false}),
+                        "Đã tiếp tục auto giao dịch.",
+                        ActionKind::Generic,
+                    );
+                }
+            } else if ui
+                .add_enabled(!self.busy, egui::Button::new("Dừng auto"))
+                .clicked()
+            {
+                self.dispatch(
+                    ctx,
+                    "/api/accounts/auto",
+                    json!({"id": id, "paused": true}),
+                    "Đã dừng auto; game vẫn mở.",
+                    ActionKind::Generic,
+                );
+            }
+        } else if ui.add_enabled(!self.busy, primary_button("Chạy")).clicked() {
+            if self.settings_dirty {
+                self.error("Lưu cấu hình trước khi chạy.");
+            } else if text(&self.state["settings"], "partner_name").is_empty() {
+                self.error("Nhập tên người nhận rồi lưu cấu hình.");
+            } else {
+                self.dispatch(
+                    ctx,
+                    "/api/accounts/start",
+                    json!({"ids": [id], "headless": false}),
+                    "Đang mở tài khoản.",
+                    ActionKind::Generic,
+                );
+            }
+        }
     }
 
     fn history_panel(&mut self, ui: &mut egui::Ui) {
