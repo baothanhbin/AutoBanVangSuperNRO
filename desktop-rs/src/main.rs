@@ -22,9 +22,11 @@ fn run() -> Result<(), String> {
     let base = backend.base.clone();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1180.0, 820.0])
-            .with_min_inner_size([860.0, 620.0]),
+            .with_inner_size([1180.0, 680.0])
+            .with_min_inner_size([860.0, 560.0])
+            .with_position([64.0, 24.0]),
         renderer: eframe::Renderer::Glow,
+        persist_window: false,
         ..Default::default()
     };
     let result = eframe::run_native(
