@@ -7,6 +7,47 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+const INK: Color32 = Color32::from_rgb(31, 42, 59);
+const MUTED: Color32 = Color32::from_rgb(111, 125, 142);
+const ACCENT: Color32 = Color32::from_rgb(195, 91, 39);
+const BORDER: Color32 = Color32::from_rgb(224, 231, 239);
+const SURFACE: Color32 = Color32::WHITE;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Control,
+    History,
+}
+
+fn svg_texture(ctx: &egui::Context, name: &str, source: &str) -> Option<egui::TextureHandle> {
+    let tree = resvg::usvg::Tree::from_str(source, &resvg::usvg::Options::default()).ok()?;
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(128, 128)?;
+    let scale = 128.0 / tree.size().width().max(tree.size().height());
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
+    let image = egui::ColorImage::from_rgba_unmultiplied([128, 128], pixmap.data());
+    Some(ctx.load_texture(name, image, egui::TextureOptions::LINEAR))
+}
+
+fn card() -> egui::Frame {
+    egui::Frame::new()
+        .fill(SURFACE)
+        .stroke(egui::Stroke::new(1.0, BORDER))
+        .corner_radius(egui::CornerRadius::same(12))
+        .inner_margin(egui::Margin::same(16))
+}
+
+fn primary_button(label: &str) -> egui::Button<'_> {
+    egui::Button::new(RichText::new(label).color(Color32::WHITE).strong())
+        .fill(ACCENT)
+        .stroke(egui::Stroke::NONE)
+        .corner_radius(egui::CornerRadius::same(7))
+        .min_size(egui::vec2(112.0, 30.0))
+}
+
 #[derive(Default)]
 struct Forms {
     item_id: String,
@@ -52,6 +93,11 @@ pub struct UiApp {
     forms: Forms,
     settings_dirty: bool,
     bulk_mode: bool,
+    add_form_open: bool,
+    page: Page,
+    orb_icon: Option<egui::TextureHandle>,
+    radar_icon: Option<egui::TextureHandle>,
+    ledger_icon: Option<egui::TextureHandle>,
     account_filter: usize,
     notice: String,
     notice_error: bool,
@@ -98,22 +144,37 @@ fn timestamp(ms: i64) -> String {
 }
 
 fn small_label(ui: &mut egui::Ui, label: impl Into<String>) {
-    ui.label(
-        RichText::new(label.into())
-            .size(12.0)
-            .color(Color32::from_rgb(105, 119, 136)),
-    );
+    ui.label(RichText::new(label.into()).size(12.0).color(MUTED));
 }
 
 fn field(ui: &mut egui::Ui, label: &str, value: &mut String) -> bool {
     small_label(ui, label);
-    ui.add(egui::TextEdit::singleline(value).desired_width(f32::INFINITY))
-        .changed()
+    ui.add_sized(
+        [ui.available_width(), 29.0],
+        egui::TextEdit::singleline(value).frame(
+            egui::Frame::new()
+                .fill(SURFACE)
+                .stroke(egui::Stroke::new(1.0, BORDER))
+                .corner_radius(egui::CornerRadius::same(6))
+                .inner_margin(egui::Margin::symmetric(9, 5)),
+        ),
+    )
+    .changed()
 }
 
 impl UiApp {
     pub fn new(cc: &eframe::CreationContext<'_>, base: String, initial: Value) -> Self {
-        cc.egui_ctx.set_visuals(egui::Visuals::light());
+        let mut visuals = egui::Visuals::light();
+        visuals.panel_fill = Color32::from_rgb(246, 248, 251);
+        visuals.window_fill = SURFACE;
+        visuals.extreme_bg_color = SURFACE;
+        visuals.widgets.inactive.bg_fill = Color32::from_rgb(249, 250, 252);
+        visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, BORDER);
+        visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, ACCENT);
+        visuals.widgets.hovered.bg_fill = Color32::from_rgb(255, 243, 232);
+        visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, ACCENT);
+        visuals.selection.bg_fill = Color32::from_rgb(246, 194, 146);
+        cc.egui_ctx.set_visuals(visuals);
         if let Ok(bytes) = fs::read("C:\\Windows\\Fonts\\segoeui.ttf") {
             let mut fonts = egui::FontDefinitions::default();
             fonts
@@ -127,10 +188,12 @@ impl UiApp {
             cc.egui_ctx.set_fonts(fonts);
         }
         let mut style = (*cc.egui_ctx.style_of(egui::Theme::Light)).clone();
-        style.spacing.item_spacing = egui::vec2(10.0, 10.0);
+        style.spacing.item_spacing = egui::vec2(9.0, 7.0);
+        style.spacing.button_padding = egui::vec2(10.0, 6.0);
+        style.spacing.scroll = egui::style::ScrollStyle::solid();
         style
             .text_styles
-            .insert(egui::TextStyle::Body, egui::FontId::proportional(15.0));
+            .insert(egui::TextStyle::Body, egui::FontId::proportional(14.0));
         style
             .text_styles
             .insert(egui::TextStyle::Button, egui::FontId::proportional(14.0));
@@ -138,6 +201,9 @@ impl UiApp {
             .text_styles
             .insert(egui::TextStyle::Heading, egui::FontId::proportional(20.0));
         cc.egui_ctx.set_global_style(style);
+        let orb_icon = svg_texture(&cc.egui_ctx, "orb", include_str!("../assets/orb.svg"));
+        let radar_icon = svg_texture(&cc.egui_ctx, "radar", include_str!("../assets/radar.svg"));
+        let ledger_icon = svg_texture(&cc.egui_ctx, "ledger", include_str!("../assets/ledger.svg"));
         let (tx, rx) = mpsc::channel();
         let mut app = Self {
             base,
@@ -147,6 +213,11 @@ impl UiApp {
             forms: Forms::default(),
             settings_dirty: false,
             bulk_mode: false,
+            add_form_open: false,
+            page: Page::Control,
+            orb_icon,
+            radar_icon,
+            ledger_icon,
             account_filter: 0,
             notice: String::new(),
             notice_error: false,
@@ -285,22 +356,56 @@ impl UiApp {
     }
 
     fn top_bar(&mut self, ui: &mut egui::Ui) {
-        egui::Frame::new().fill(Color32::WHITE).show(ui, |ui| {
-            ui.add_space(7.0);
-            ui.horizontal(|ui| {
-                ui.heading("Giao dịch vật phẩm");
-                ui.separator();
-                small_label(ui, "Quản lý tài khoản gửi");
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if self.busy {
-                        small_label(ui, "Đang xử lý...");
-                    } else {
-                        small_label(ui, text(&self.state, "sheet_status"));
+        egui::Frame::new()
+            .fill(INK)
+            .inner_margin(egui::Margin::symmetric(20, 13))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    if let Some(icon) = &self.orb_icon {
+                        ui.add(egui::Image::new(icon).fit_to_exact_size(egui::vec2(38.0, 38.0)));
                     }
+                    ui.vertical(|ui| {
+                        ui.label(
+                            RichText::new("RADA 12")
+                                .size(18.0)
+                                .strong()
+                                .color(Color32::WHITE),
+                        );
+                        ui.label(
+                            RichText::new("Điều khiển giao dịch")
+                                .size(11.0)
+                                .color(Color32::from_rgb(181, 194, 210)),
+                        );
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let status = if self.busy {
+                            "Đang xử lý...".to_owned()
+                        } else {
+                            text(&self.state, "sheet_status")
+                        };
+                        ui.label(
+                            RichText::new(status)
+                                .size(11.0)
+                                .color(Color32::from_rgb(205, 222, 213)),
+                        );
+                    });
                 });
             });
-            ui.add_space(7.0);
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            let control = self.page == Page::Control;
+            let history = self.page == Page::History;
+            if ui.selectable_label(control, "  Điều khiển  ").clicked() {
+                self.page = Page::Control;
+            }
+            if ui
+                .selectable_label(history, "  Lịch sử giao dịch  ")
+                .clicked()
+            {
+                self.page = Page::History;
+            }
         });
+        ui.separator();
     }
 
     fn overview(&mut self, ui: &mut egui::Ui) {
@@ -334,15 +439,37 @@ impl UiApp {
         let traded = number(&self.state, "rada_traded");
         let goal = number(&self.state["settings"], "rada_trade_goal");
         ui.columns(4, |cols| {
-            for (column, (label, value)) in cols.iter_mut().zip([
-                ("Tài khoản gửi", senders.len().to_string()),
-                ("Đang chạy", running.to_string()),
-                ("Rada đã đồng bộ", synced.to_string()),
-                ("Đã giao dịch ID 281", traded.to_string()),
-            ]) {
-                egui::Frame::group(column.style()).show(column, |ui| {
-                    small_label(ui, label);
-                    ui.label(RichText::new(value).size(22.0).strong());
+            for (index, (column, (label, value))) in cols
+                .iter_mut()
+                .zip([
+                    ("Tài khoản gửi", senders.len().to_string()),
+                    ("Đang chạy", running.to_string()),
+                    ("Rada đã đồng bộ", synced.to_string()),
+                    ("Đã giao dịch ID 281", traded.to_string()),
+                ])
+                .enumerate()
+            {
+                card().show(column, |ui| {
+                    ui.set_min_height(69.0);
+                    ui.horizontal(|ui| {
+                        small_label(ui, label);
+                        let icon = match index {
+                            2 => self.radar_icon.as_ref(),
+                            3 => self.ledger_icon.as_ref(),
+                            _ => None,
+                        };
+                        if let Some(icon) = icon {
+                            ui.add(
+                                egui::Image::new(icon).fit_to_exact_size(egui::vec2(16.0, 16.0)),
+                            );
+                        }
+                    });
+                    ui.label(
+                        RichText::new(value)
+                            .size(24.0)
+                            .strong()
+                            .color(if index == 3 { ACCENT } else { INK }),
+                    );
                 });
             }
         });
@@ -421,12 +548,17 @@ impl UiApp {
     }
 
     fn settings_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.heading("Cấu hình giao dịch");
+        card().show(ui, |ui| {
+            ui.label(
+                RichText::new("Cấu hình giao dịch")
+                    .size(16.0)
+                    .strong()
+                    .color(INK),
+            );
             small_label(ui, "Người nhận cần online, cùng máy chủ, map và khu.");
             ui.separator();
             let mut changed = false;
-            ui.columns(2, |cols| {
+            ui.columns(3, |cols| {
                 changed |= field(
                     &mut cols[0],
                     "ID vật phẩm · gợi ý 281",
@@ -438,26 +570,30 @@ impl UiApp {
                     &mut self.forms.qty,
                 );
                 changed |= field(
-                    &mut cols[0],
+                    &mut cols[2],
                     "Map giao dịch · gợi ý 0",
                     &mut self.forms.map_id,
                 );
                 changed |= field(
-                    &mut cols[1],
+                    &mut cols[0],
                     "Khu giao dịch · gợi ý 9",
                     &mut self.forms.zone_id,
                 );
+                changed |= field(
+                    &mut cols[1],
+                    "Tên nhân vật người nhận",
+                    &mut self.forms.partner,
+                );
+                changed |= field(
+                    &mut cols[2],
+                    "Mục tiêu tổng rada · 0 là không giới hạn",
+                    &mut self.forms.goal,
+                );
             });
-            changed |= field(ui, "Tên nhân vật người nhận", &mut self.forms.partner);
-            changed |= field(
-                ui,
-                "Mục tiêu tổng rada ID 281 · 0 là không giới hạn",
-                &mut self.forms.goal,
-            );
             self.settings_dirty |= changed;
             ui.horizontal(|ui| {
                 if ui
-                    .add_enabled(!self.busy, egui::Button::new("Lưu cấu hình"))
+                    .add_enabled(!self.busy, primary_button("Lưu cấu hình"))
                     .clicked()
                 {
                     self.save_settings(ctx);
@@ -573,14 +709,33 @@ impl UiApp {
     }
 
     fn accounts_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.heading("Tài khoản gửi");
+        card().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("Tài khoản gửi")
+                        .size(16.0)
+                        .strong()
+                        .color(INK),
+                );
+                if ui
+                    .button(if self.add_form_open {
+                        "Ẩn form thêm"
+                    } else {
+                        "+ Thêm tài khoản"
+                    })
+                    .clicked()
+                {
+                    self.add_form_open = !self.add_form_open;
+                }
+            });
             small_label(
                 ui,
                 "Thêm tài khoản, chạy giao dịch hoặc quét số rada trong túi và rương.",
             );
-            ui.separator();
-            self.account_controls(ui, ctx);
+            if self.add_form_open {
+                ui.separator();
+                self.account_controls(ui, ctx);
+            }
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label("Danh sách tài khoản");
@@ -808,7 +963,7 @@ impl UiApp {
     }
 
     fn history_panel(&mut self, ui: &mut egui::Ui) {
-        egui::Frame::group(ui.style()).show(ui, |ui| {
+        card().show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.heading("Lịch sử giao dịch");
                 ui.add_space(12.0);
@@ -944,24 +1099,29 @@ impl eframe::App for UiApp {
         egui::CentralPanel::default().show(ui, |ui| {
             self.top_bar(ui);
             egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.set_max_width(1240.0);
-                ui.add_space(12.0);
+                ui.set_width(ui.available_width());
+                ui.add_space(5.0);
                 if !self.notice.is_empty() {
                     let color = if self.notice_error {
                         Color32::from_rgb(164, 54, 54)
                     } else {
-                        Color32::from_rgb(45, 95, 133)
+                        Color32::from_rgb(40, 120, 86)
                     };
-                    ui.colored_label(color, &self.notice);
+                    card().show(ui, |ui| {
+                        ui.colored_label(color, &self.notice);
+                    });
                     ui.add_space(6.0);
                 }
                 self.overview(ui);
-                ui.add_space(12.0);
-                self.settings_panel(ui, &ctx);
-                ui.add_space(12.0);
-                self.accounts_panel(ui, &ctx);
-                ui.add_space(12.0);
-                self.history_panel(ui);
+                ui.add_space(10.0);
+                match self.page {
+                    Page::Control => {
+                        self.settings_panel(ui, &ctx);
+                        ui.add_space(10.0);
+                        self.accounts_panel(ui, &ctx);
+                    }
+                    Page::History => self.history_panel(ui),
+                }
                 ui.add_space(20.0);
             });
         });
