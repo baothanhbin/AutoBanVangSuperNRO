@@ -25,6 +25,7 @@ var (
 	procEmptyWorkingSet       = psapi.NewProc("EmptyWorkingSet")
 	user32                    = syscall.NewLazyDLL("user32.dll")
 	procEnumWindows           = user32.NewProc("EnumWindows")
+	procFindWindowW           = user32.NewProc("FindWindowW")
 	procGetWindowThreadProcID = user32.NewProc("GetWindowThreadProcessId")
 	procIsWindowVisible       = user32.NewProc("IsWindowVisible")
 	procGetWindowTextW        = user32.NewProc("GetWindowTextW")
@@ -41,6 +42,7 @@ var (
 )
 
 const (
+	DefaultWebURL           = "http://127.0.0.1:20329"
 	swRestore               = 9
 	spiGetWorkArea          = 0x0030
 	wmClose                 = 0x0010
@@ -119,16 +121,12 @@ func ReleaseSingleInstance(h uintptr) {
 	}
 }
 
-// OpenAppWindow mở giao diện QLTK dạng cửa sổ app gọn gàng (Edge/Chrome --app) hoặc trình duyệt mặc định.
-func OpenAppWindow(url string) {
-	if strings.TrimSpace(url) == "" {
-		url = DefaultWebURL
-	}
+func appBrowserCandidates() []string {
 	pf := os.Getenv("ProgramFiles")
 	pf86 := os.Getenv("ProgramFiles(x86)")
 	localApp := os.Getenv("LOCALAPPDATA")
 
-	candidates := []string{
+	return []string{
 		filepath.Join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"),
 		filepath.Join(pf, "Microsoft", "Edge", "Application", "msedge.exe"),
 		filepath.Join(pf, "Google", "Chrome", "Application", "chrome.exe"),
@@ -136,26 +134,46 @@ func OpenAppWindow(url string) {
 		filepath.Join(localApp, "Google", "Chrome", "Application", "chrome.exe"),
 		filepath.Join(pf, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
 	}
-	for _, exe := range candidates {
-		if exe == "" {
+}
+
+// RunAppWindow mở cửa sổ trình duyệt riêng và đợi đến khi người dùng đóng cửa sổ đó.
+func RunAppWindow(url, runtimeDir string) error {
+	if strings.TrimSpace(url) == "" {
+		url = DefaultWebURL
+	}
+	if err := os.MkdirAll(runtimeDir, 0o700); err != nil {
+		return err
+	}
+	profileDir, err := os.MkdirTemp(runtimeDir, "ui-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(profileDir)
+	for _, exe := range appBrowserCandidates() {
+		if _, err := os.Stat(exe); err != nil {
 			continue
 		}
-		if _, err := os.Stat(exe); err == nil {
-			cmd := exec.Command(exe,
-				"--app="+url,
-				"--window-size=1360,840",
-				"--disable-extensions",
-			)
-			if err := cmd.Start(); err == nil {
-				go func() { _ = cmd.Wait() }()
-				return
-			}
+		cmd := exec.Command(exe,
+			"--user-data-dir="+profileDir,
+			"--app="+url,
+			"--window-size=1360,840",
+			"--disable-extensions",
+			"--disable-background-mode",
+			"--no-first-run",
+			"--no-default-browser-check",
+		)
+		if err := cmd.Start(); err == nil {
+			return cmd.Wait()
 		}
 	}
-	cmd := exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", url)
-	if err := cmd.Start(); err == nil {
-		go func() { _ = cmd.Wait() }()
-	}
+	return fmt.Errorf("không tìm thấy Edge, Chrome hoặc Brave để mở giao diện")
+}
+
+// FocusAppWindow đưa cửa sổ giao diện đang chạy lên trước khi người dùng mở EXE lần nữa.
+func FocusAppWindow() {
+	title, _ := syscall.UTF16PtrFromString("Giao dịch vật phẩm")
+	hwnd, _, _ := procFindWindowW.Call(0, uintptr(unsafe.Pointer(title)))
+	FocusWindow(hwnd)
 }
 
 // StartGame mở tiến trình NroClient250.exe qua --stdin-launch JSON (không lộ mật khẩu trên command line).

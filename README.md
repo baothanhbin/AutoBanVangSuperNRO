@@ -2,6 +2,8 @@
 
 Tool chạy một tài khoản gửi trong client hiện tab. Toàn bộ thông số giao dịch được nhập trên form: ID vật phẩm, số lượng mỗi lượt, map, khu và tên nhân vật người nhận. Gợi ý cho rada 12 là **ID 281, map 0, khu 9**. Người nhận cần ở cùng map và khu để chấp nhận lời mời giao dịch.
 
+Giao diện mở trong một cửa sổ riêng. Đóng cửa sổ này sẽ thoát tool và đóng các tab game do tool quản lý; ứng dụng không còn icon ở khay hệ thống. Mở EXE lần nữa khi tool đang chạy sẽ đưa cửa sổ hiện có lên trước.
+
 Khi số vật phẩm trong túi thấp hơn số lượng mỗi lượt, tool về nhà rút từ rương đến khi túi đầy hoặc rương hết, rồi quay lại điểm giao dịch. Khi cả túi và rương hết vật phẩm có thể giao dịch, tool dừng mời và giữ client mở. Nếu túi đầy vật phẩm khác, tool báo trạng thái để người dùng dọn ô túi.
 
 Nếu đã mời nhiều lần mà khung giao dịch không mở trong 18 giây, hoặc không thấy người nhận ở khu hẹn trong 30 giây, client về nhà rồi quay lại map/khu đã cấu hình để tìm và mời lại. Bước này không mở rương và không can thiệp vào khung giao dịch đã mở.

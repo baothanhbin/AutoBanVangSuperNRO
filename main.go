@@ -1,24 +1,20 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"embed"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
 	"auto-gom-vp/internal/desktop"
 	"auto-gom-vp/internal/store"
 )
-
-//go:embed build/windows/icon.ico
-var embeddedIconFS embed.FS
 
 const singleInstanceMutex = `Local\ModX_HTeam_AutoGomVP_SingleInstance`
 
@@ -42,31 +38,27 @@ func main() {
 
 	mutexHandle, acquired := desktop.AcquireSingleInstance(singleInstanceMutex)
 	if !acquired {
-		desktop.OpenAppWindow(webURL)
+		desktop.FocusAppWindow()
 		return
 	}
 	defer desktop.ReleaseSingleInstance(mutexHandle)
 
-	iconPath := filepath.Join(dataDir, "runtime", "app.ico")
-	if rawIcon, err := embeddedIconFS.ReadFile("build/windows/icon.ico"); err == nil && len(rawIcon) > 0 {
-		_ = os.MkdirAll(filepath.Dir(iconPath), 0o700)
-		if existing, err2 := os.ReadFile(iconPath); err2 != nil || !bytes.Equal(existing, rawIcon) {
-			_ = os.WriteFile(iconPath, rawIcon, 0o600)
-		}
-	}
-
 	var srv *http.Server
 	var app *App
+	var quitOnce sync.Once
+	quitDone := make(chan struct{})
 	quitFn := func() {
-		if app != nil {
-			app.Shutdown()
-		}
-		if srv != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			_ = srv.Shutdown(ctx)
-			cancel()
-		}
-		desktop.RequestTrayQuit()
+		quitOnce.Do(func() {
+			if app != nil {
+				app.Shutdown()
+			}
+			if srv != nil {
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				_ = srv.Shutdown(ctx)
+				cancel()
+			}
+			close(quitDone)
+		})
 	}
 
 	app = NewApp(st, dataDir, quitFn)
@@ -94,18 +86,18 @@ func main() {
 		quitFn()
 	}()
 
+	uiDone := make(chan error, 1)
 	go func() {
 		time.Sleep(250 * time.Millisecond)
-		desktop.OpenAppWindow(webURL)
+		uiDone <- desktop.RunAppWindow(webURL, filepath.Join(dataDir, "runtime"))
 	}()
 
-	desktop.RunTrayLoop(desktop.TrayCallbacks{
-		Tooltip:     "MOD X · H TEAM — Auto Gom Vật Phẩm Theo ID",
-		OpenUILabel: "Mở Web QLTK Gom Vật Phẩm",
-		IconPath:    iconPath,
-		OnOpenUI:    func() { desktop.OpenAppWindow(webURL) },
-		OnStopAll:   func() { app.mgr.StopAll() },
-		OnQuit:      quitFn,
-	})
-	app.Shutdown()
+	select {
+	case err := <-uiDone:
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "lỗi cửa sổ QLTK: %v\n", err)
+		}
+		quitFn()
+	case <-quitDone:
+	}
 }
