@@ -95,6 +95,7 @@ pub struct UiApp {
     bulk_mode: bool,
     add_form_open: bool,
     page: Page,
+    scroll_to_top: bool,
     orb_icon: Option<egui::TextureHandle>,
     radar_icon: Option<egui::TextureHandle>,
     ledger_icon: Option<egui::TextureHandle>,
@@ -173,6 +174,7 @@ impl UiApp {
         visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, ACCENT);
         visuals.widgets.hovered.bg_fill = Color32::from_rgb(255, 243, 232);
         visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, ACCENT);
+        visuals.faint_bg_color = Color32::from_rgb(246, 248, 251);
         visuals.selection.bg_fill = Color32::from_rgb(246, 194, 146);
         cc.egui_ctx.set_visuals(visuals);
         if let Ok(bytes) = fs::read("C:\\Windows\\Fonts\\segoeui.ttf") {
@@ -215,6 +217,7 @@ impl UiApp {
             bulk_mode: false,
             add_form_open: false,
             page: Page::Control,
+            scroll_to_top: false,
             orb_icon,
             radar_icon,
             ledger_icon,
@@ -397,12 +400,14 @@ impl UiApp {
             let history = self.page == Page::History;
             if ui.selectable_label(control, "  Điều khiển  ").clicked() {
                 self.page = Page::Control;
+                self.scroll_to_top = true;
             }
             if ui
                 .selectable_label(history, "  Lịch sử giao dịch  ")
                 .clicked()
             {
                 self.page = Page::History;
+                self.scroll_to_top = true;
             }
         });
         ui.separator();
@@ -738,38 +743,40 @@ impl UiApp {
             }
             ui.separator();
             ui.horizontal(|ui| {
-                ui.label("Danh sách tài khoản");
-                if ui
-                    .add_enabled(
-                        !self.busy && !flag(&self.state["scan"], "running"),
-                        egui::Button::new("Quét rada tất cả acc"),
-                    )
-                    .clicked()
-                {
-                    self.dispatch(
-                        ctx,
-                        "/api/accounts/scan",
-                        json!({}),
-                        "Đang quét rada từng tài khoản.",
-                        ActionKind::Generic,
-                    );
-                }
-                if flag(&self.state["scan"], "running") {
-                    small_label(
-                        ui,
-                        format!(
-                            "Đang quét {}/{}",
-                            number(&self.state["scan"], "done"),
-                            number(&self.state["scan"], "total")
-                        ),
-                    );
-                }
+                ui.label(RichText::new("Danh sách tài khoản").strong().color(INK));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .add_enabled(
+                            !self.busy && !flag(&self.state["scan"], "running"),
+                            egui::Button::new("Quét rada tất cả tài khoản"),
+                        )
+                        .clicked()
+                    {
+                        self.dispatch(
+                            ctx,
+                            "/api/accounts/scan",
+                            json!({}),
+                            "Đang quét rada từng tài khoản.",
+                            ActionKind::Generic,
+                        );
+                    }
+                    if flag(&self.state["scan"], "running") {
+                        small_label(
+                            ui,
+                            format!(
+                                "Đang quét {}/{}",
+                                number(&self.state["scan"], "done"),
+                                number(&self.state["scan"], "total")
+                            ),
+                        );
+                    }
+                });
             });
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.forms.search)
                         .hint_text("Tìm tài khoản")
-                        .desired_width(240.0),
+                        .desired_width(280.0),
                 );
                 egui::ComboBox::from_id_salt("account_filter")
                     .selected_text(["Tất cả", "Đang chạy", "Đã dừng"][self.account_filter])
@@ -780,6 +787,7 @@ impl UiApp {
                         }
                     });
             });
+            ui.add_space(4.0);
             self.account_list(ui, ctx);
         });
     }
@@ -809,26 +817,25 @@ impl UiApp {
             return;
         }
         let target_281 = has_id_281(&self.state["settings"]["target_item_ids"]);
+        let table_width = ui.available_width().max(950.0);
+        let status_width = (table_width - 240.0 - 90.0 - 300.0 - 54.0).max(220.0);
         egui::ScrollArea::horizontal().show(ui, |ui| {
-            ui.set_min_width(1000.0);
+            ui.set_min_width(table_width);
             egui::Grid::new("accounts_grid")
                 .num_columns(4)
-                .spacing([18.0, 10.0])
+                .spacing([18.0, 8.0])
                 .striped(true)
                 .show(ui, |ui| {
                     for (label, width) in [
-                        ("Tài khoản", 200.0),
-                        ("Rada ID 281", 110.0),
-                        ("Trạng thái", 310.0),
-                        ("Thao tác", 360.0),
+                        ("Tài khoản", 240.0),
+                        ("Rada ID 281", 90.0),
+                        ("Trạng thái", status_width),
+                        ("Thao tác", 300.0),
                     ] {
                         ui.add_sized(
                             [width, 20.0],
-                            egui::Label::new(
-                                RichText::new(label)
-                                    .size(12.0)
-                                    .color(Color32::from_rgb(105, 119, 136)),
-                            ),
+                            egui::Label::new(RichText::new(label).size(12.0).color(MUTED))
+                                .halign(egui::Align::Min),
                         );
                     }
                     ui.end_row();
@@ -848,8 +855,8 @@ impl UiApp {
                             rada_qty(&account["matched_items"])
                         };
                         ui.vertical(|ui| {
-                            ui.set_min_width(200.0);
-                            ui.label(RichText::new(text(account, "username")).strong());
+                            ui.set_min_width(240.0);
+                            ui.label(RichText::new(text(account, "username")).strong().color(INK));
                             small_label(
                                 ui,
                                 format!(
@@ -860,11 +867,16 @@ impl UiApp {
                             );
                         });
                         ui.add_sized(
-                            [110.0, 24.0],
-                            egui::Label::new(if known { qty.to_string() } else { "—".into() }),
+                            [90.0, 24.0],
+                            egui::Label::new(
+                                RichText::new(if known { qty.to_string() } else { "—".into() })
+                                    .strong()
+                                    .color(INK),
+                            )
+                            .halign(egui::Align::Min),
                         );
                         ui.vertical(|ui| {
-                            ui.set_min_width(310.0);
+                            ui.set_min_width(status_width);
                             let status = if flag(runtime, "goal_auto_paused") {
                                 "Đạt mục tiêu"
                             } else if paused {
@@ -874,14 +886,23 @@ impl UiApp {
                             } else {
                                 "Đã dừng"
                             };
-                            ui.label(status);
-                            small_label(ui, text(runtime, "status_text"));
+                            let status_color = if running && !paused {
+                                Color32::from_rgb(30, 134, 88)
+                            } else if paused {
+                                ACCENT
+                            } else {
+                                MUTED
+                            };
+                            ui.colored_label(status_color, format!("● {status}"));
+                            let detail = text(runtime, "status_text");
+                            if !detail.is_empty() {
+                                small_label(ui, detail);
+                            }
                         });
                         ui.horizontal(|ui| {
-                            ui.set_min_width(360.0);
-                            if ui
-                                .add_enabled(!self.busy && !running, egui::Button::new("Chạy"))
-                                .clicked()
+                            ui.set_min_width(300.0);
+                            if !running
+                                && ui.add_enabled(!self.busy, primary_button("Chạy")).clicked()
                             {
                                 if self.settings_dirty {
                                     self.error("Lưu cấu hình trước khi chạy.");
@@ -927,9 +948,10 @@ impl UiApp {
                                     );
                                 }
                             }
-                            if ui
-                                .add_enabled(!self.busy && running, egui::Button::new("Đóng tab"))
-                                .clicked()
+                            if running
+                                && ui
+                                    .add_enabled(!self.busy, egui::Button::new("Đóng tab"))
+                                    .clicked()
                             {
                                 self.dispatch(
                                     ctx,
@@ -1008,15 +1030,12 @@ impl UiApp {
                             ("Người nhận", 160.0),
                             ("Vật phẩm", 265.0),
                             ("Số lượng", 75.0),
-                            ("", 55.0),
+                            ("Thao tác", 65.0),
                         ] {
                             ui.add_sized(
                                 [width, 20.0],
-                                egui::Label::new(
-                                    RichText::new(label)
-                                        .size(12.0)
-                                        .color(Color32::from_rgb(105, 119, 136)),
-                                ),
+                                egui::Label::new(RichText::new(label).size(12.0).color(MUTED))
+                                    .halign(egui::Align::Min),
                             );
                         }
                         ui.end_row();
@@ -1098,7 +1117,15 @@ impl eframe::App for UiApp {
         }
         egui::CentralPanel::default().show(ui, |ui| {
             self.top_bar(ui);
-            egui::ScrollArea::vertical().show(ui, |ui| {
+            let mut content_scroll = egui::ScrollArea::vertical().id_salt(match self.page {
+                Page::Control => "control_scroll",
+                Page::History => "history_scroll",
+            });
+            if self.scroll_to_top {
+                content_scroll = content_scroll.vertical_scroll_offset(0.0);
+                self.scroll_to_top = false;
+            }
+            content_scroll.show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.add_space(5.0);
                 if !self.notice.is_empty() {
