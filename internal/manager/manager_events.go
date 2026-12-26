@@ -21,7 +21,10 @@ func (m *Manager) onHello(accountID, username, role string, pid int, sig string)
 	if !ok {
 		return
 	}
-	reached := m.goalReached()
+	cfg := m.store.GetSettings()
+	traded := m.store.CountTradedRada()
+	reached := cfg.RadaTradeGoal > 0 && traded >= cfg.RadaTradeGoal
+	limit := effectiveRadaTradeLimit(cfg, traded)
 	m.mu.Lock()
 	rt, exists := m.runtimes[accountID]
 	if !exists {
@@ -44,7 +47,6 @@ func (m *Manager) onHello(accountID, username, role string, pid int, sig string)
 	if acc.Role == model.RoleReceiver {
 		m.trade.OnReceiverConnected(acc)
 	}
-	cfg := m.store.GetSettings()
 	if scanning {
 		cfg.TargetItemIDs = []int{model.RadaItemID}
 		cfg.PartnerName = ""
@@ -59,7 +61,7 @@ func (m *Manager) onHello(accountID, username, role string, pid int, sig string)
 			"settings":       cfg,
 		},
 	})
-	_ = m.hub.Send(accountID, socket.ServerCmd{Cmd: "auto_control", Data: map[string]bool{"enabled": autoEnabled}})
+	_ = m.hub.Send(accountID, socket.ServerCmd{Cmd: "auto_control", Data: autoControlData(autoEnabled, limit)})
 	m.notifyUI()
 }
 

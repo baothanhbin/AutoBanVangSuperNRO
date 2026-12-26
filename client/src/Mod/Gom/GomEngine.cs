@@ -14,6 +14,7 @@ namespace Mod.Gom
         public GomRuntimeConfig Config = new GomRuntimeConfig();
         public readonly GomTradeEngine Trade;
 		public bool AutoEnabled { get; private set; } = true;
+		public int TradeLimit { get; private set; } = int.MaxValue;
 
         public string FsmState { get; private set; } = "INIT";
         public string StatusText { get; private set; } = "Khởi tạo...";
@@ -99,6 +100,15 @@ namespace Mod.Gom
 			if (enabled && !AutoEnabled) Trade.ResetPrePanelTimeout();
 			AutoEnabled = enabled;
 			Config.AutoPauseRequested = !enabled;
+		}
+
+		public static int EffectiveTradeQty(int configuredQty, int maxPerTrade) =>
+			System.Math.Min(System.Math.Max(1, configuredQty), System.Math.Max(0, maxPerTrade));
+
+		public void SetTradeLimit(int maxPerTrade)
+		{
+			TradeLimit = System.Math.Max(0, maxPerTrade);
+			Trade.CapPendingLocalTrade(TradeLimit);
 		}
         public void OnZoneListReceived() => Trade.OnZoneListReceived();
 
@@ -205,6 +215,8 @@ namespace Mod.Gom
             if (!Config.IsReceiver && !string.IsNullOrWhiteSpace(Config.PartnerName))
             {
                 if (!_initialSyncSent || now - _lastLocalAssignAt < 5000L) return;
+				int tradeQty = EffectiveTradeQty(Config.RadaPerTrade, TradeLimit);
+				if (tradeQty == 0) { SetState("AUTO_PAUSED", "Đã đạt mục tiêu rada"); return; }
                 GomInventory.CountMatched(me.arrItemBag, Config.TargetItemIds, out int bagQty, out _);
                 GomInventory.CountMatched(me.arrItemBox, Config.TargetItemIds, out int boxQty, out _);
                 if (bagQty == 0 && boxQty == 0) { SetState("DONE", "Đã hết vật phẩm ID " + Config.TargetItemIds[0] + " trong túi và rương"); return; }
@@ -217,11 +229,11 @@ namespace Mod.Gom
                     PartnerCharName = Config.PartnerName,
                     ResolvePartnerByName = true,
                     TargetItemIds = new System.Collections.Generic.List<int>(Config.TargetItemIds),
-                    RadaPerTrade = Config.RadaPerTrade,
+                    RadaPerTrade = tradeQty,
                     MeetMapId = Config.MeetMapId,
                     MeetZoneId = Config.MeetZoneId,
                     FixedZone = true,
-                    PreAction = boxQty > 0 && bagQty < Config.RadaPerTrade && GomInventory.CountFreeSlots(me.arrItemBag) > 0 ? "withdraw_items" : "none",
+                    PreAction = boxQty > 0 && bagQty < tradeQty && GomInventory.CountFreeSlots(me.arrItemBag) > 0 ? "withdraw_items" : "none",
                     TimeoutSec = System.Math.Max(300, Config.TradeTimeoutSec),
                     StrictCharLock = true
                 }, Config);

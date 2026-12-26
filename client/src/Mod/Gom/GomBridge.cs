@@ -407,6 +407,7 @@ namespace Mod.Gom
                             eng.Config.Paused = false;
                             break;
 						case "auto_control":
+							eng.SetTradeLimit(GomRuntimeConfig.Int(data, "max_per_trade", int.MaxValue));
 							eng.SetAutoEnabled(GomRuntimeConfig.Bool(data, "enabled", true));
 							break;
                         case "captcha_answer":

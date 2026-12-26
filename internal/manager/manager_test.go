@@ -8,6 +8,30 @@ import (
 	"auto-gom-vp/internal/store"
 )
 
+func TestEffectiveRadaTradeLimit(t *testing.T) {
+	cases := []struct {
+		name    string
+		goal    int
+		traded  int
+		perTurn int
+		want    int
+	}{
+		{"last turn", 35, 30, 16, 5},
+		{"normal turn", 35, 10, 16, 16},
+		{"at goal", 35, 35, 16, 0},
+		{"past goal", 35, 36, 16, 0},
+		{"unlimited", 0, 30, 16, 16},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := effectiveRadaTradeLimit(model.Settings{RadaTradeGoal: tc.goal, RadaPerTrade: tc.perTurn}, tc.traded)
+			if got != tc.want {
+				t.Fatalf("got trade limit %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestManagerApplyAutoLockAndMismatch(t *testing.T) {
 	dir := t.TempDir()
 	st, err := store.New(dir)

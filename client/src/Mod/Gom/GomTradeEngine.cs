@@ -56,6 +56,15 @@ namespace Mod.Gom
         public GomTradeSubState SubState => _sub;
         public string StatusText => _status;
 
+		public void CapPendingLocalTrade(int maxPerTrade)
+		{
+			if (maxPerTrade > 0 && _active != null && _active.ResolvePartnerByName && _active.IsGiver
+				&& _panelOpenedAt == 0 && _sub <= GomTradeSubState.ApproachPartner)
+				_active.RadaPerTrade = System.Math.Min(_active.RadaPerTrade, maxPerTrade);
+		}
+
+		public static int WireQtyForOffer(int stackQty, int displayQty) => stackQty > 1 ? displayQty : 0;
+
 		public void ResetPrePanelTimeout()
 		{
 			if (_active != null && _sub <= GomTradeSubState.ApproachPartner)
@@ -283,8 +292,8 @@ namespace Mod.Gom
             if (arrIdx < 0 || arrIdx >= bag.Length || bag[arrIdx]?.template == null) return;
             if (!GomInventory.IsTarget(bag[arrIdx].template.id, _active.TargetItemIds)) return;
             int displayQty = System.Math.Min(_plannedQtyLeft, System.Math.Max(1, bag[arrIdx].quantity));
-            // Khớp 1-1 Panel.cs:9268-9279 (đồ lẻ/không xếp chồng quantity <= 1 gửi wireQty = 0; đồ xếp chồng gửi nguyên quantity)
-            int wireQty = displayQty > 1 ? displayQty : 0;
+            // Khớp Panel.cs: đồ lẻ gửi wireQty = 0; đồ xếp chồng gửi đúng phần còn được phép giao.
+            int wireQty = WireQtyForOffer(bag[arrIdx].quantity, displayQty);
             _lastPutAt = now;
             _putSentUi.Add(uiIdx);
             _putQtyTotal += displayQty;
